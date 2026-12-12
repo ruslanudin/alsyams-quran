@@ -1,10 +1,23 @@
-const SHELL_CACHE = 'nurquran-shell-v14';
+// BUILD_ID diganti otomatis saat `npm run build` (lihat vite.config.js), sehingga setiap rilis
+// mendapat cache tampilan baru dan cache versi lama dibersihkan tanpa perlu menaikkan nomor manual.
+const BUILD_ID = '__BUILD_ID__';
+const SHELL_CACHE = `nurquran-shell-${BUILD_ID}`;
 const DATA_CACHE = 'nurquran-data-v1';
 const AUDIO_CACHE = 'nurquran-audio-v1'; // Audio offline unduhan pengguna: jangan pernah dihapus saat pembaruan.
 const SHELL_URLS = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/fonts/UthmanicHafs.woff2', '/fonts/LPMQ-IsepMisbah.woff2', '/fonts/SurahNames.woff2'];
+const NAVIGATION_TIMEOUT = 4000; // sinyal lemah: setelah 4 detik pakai salinan offline
 
+// Saat dipasang, simpan juga file JS/CSS yang dipakai index.html, agar aplikasi siap dibuka offline
+// sejak kunjungan pertama dan langsung setelah pembaruan.
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.addAll(SHELL_URLS)));
+  event.waitUntil((async () => {
+    const cache = await caches.open(SHELL_CACHE);
+    await cache.addAll(SHELL_URLS.map((url) => new Request(url, { cache: 'reload' })));
+    const page = await cache.match('/index.html');
+    const html = page ? await page.text() : '';
+    const assets = [...new Set(html.match(/\/assets\/[^"'\s)]+/g) ?? [])];
+    await cache.addAll(assets);
+  })());
   self.skipWaiting();
 });
 
@@ -14,11 +27,12 @@ self.addEventListener('activate', (event) => {
     const oldKeys = keys.filter((key) => ![SHELL_CACHE, DATA_CACHE, AUDIO_CACHE].includes(key));
     await Promise.all(oldKeys.map((key) => caches.delete(key)));
     await self.clients.claim();
-    // Jika ini pembaruan dari versi lama, muat ulang tab yang terbuka. Versi lama bisa
-    // menyajikan halaman usang yang menunjuk ke file JS yang sudah tidak ada (halaman putih).
+    // Pembaruan dari versi lama: beri tahu tab yang terbuka. Tab tidak dimuat ulang paksa agar dzikir,
+    // audio, atau hafalan yang sedang berjalan tidak terputus; versi baru dipakai saat pindah halaman
+    // atau saat pengguna menekan "Perbarui".
     if (oldKeys.some((key) => key.startsWith('nurquran-shell-'))) {
       const windows = await self.clients.matchAll({ type: 'window' });
-      windows.forEach((client) => client.navigate(client.url).catch(() => {}));
+      windows.forEach((client) => client.postMessage({ type: 'app-updated' }));
     }
   })());
 });
@@ -41,6 +55,24 @@ function putInShell(request, response) {
   return response;
 }
 
+const delay = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+// Halaman: internet dulu agar versi terbaru tampil. Bila internet tidak menjawab dalam 4 detik dan ada
+// salinan offline, salinan itu dipakai; jawaban internet yang datang belakangan tetap memperbarui cache.
+async function handleNavigation(event) {
+  const network = fetch(event.request).then((response) => putInShell('/index.html', response));
+  event.waitUntil(network.then(() => {}, () => {}));
+  const cachedPage = () => caches.match('/index.html');
+  try {
+    return await Promise.race([
+      network,
+      delay(NAVIGATION_TIMEOUT).then(async () => (await cachedPage()) || network),
+    ]);
+  } catch {
+    return (await cachedPage()) || Response.error();
+  }
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
@@ -48,11 +80,8 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return; // Data API dan audio diatur oleh aplikasi sendiri.
   if (url.pathname.startsWith('/data/')) return; // Data pencarian disimpan sendiri oleh aplikasi.
 
-  // Halaman: ambil dari internet dulu agar versi terbaru selalu tampil; pakai cache hanya saat offline.
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request)
-      .then((response) => putInShell('/index.html', response))
-      .catch(async () => (await caches.match('/index.html')) || Response.error()));
+    event.respondWith(handleNavigation(event));
     return;
   }
 
@@ -63,7 +92,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // File lain (manifest, ikon): internet dulu, cache sebagai cadangan.
+  // File lain (manifest, ikon, huruf): internet dulu, cache sebagai cadangan.
   event.respondWith(fetch(request)
     .then((response) => putInShell(request, response))
     .catch(async () => (await caches.match(request)) || Response.error()));

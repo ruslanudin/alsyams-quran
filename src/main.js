@@ -23,7 +23,7 @@ import {
   TARGET_OPTIONS, markAyahsRead, setDailyTarget, startNewKhatam, progressSummary,
 } from './progress.js';
 import {
-  offlineSupported, downloadedCount, totalDownloadedBytes, localAudioUrl, prepareLocalAudio, downloadAudio, deleteAudio, deleteAllAudio,
+  offlineSupported, downloadedCount, totalDownloadedBytes, localAudioUrl, prepareLocalAudio, downloadAudio, deleteAudio, deleteAllAudio, syncDownloadedWithCache,
 } from './audio-offline.js';
 import {
   MUSHAF_FONT, kemenagWords, applyKemenagText, loadMushafLayout, mushafBookMarkup, fitMushafBook, fitBookHeight, scrollBookToPage, stepBook, visiblePages,
@@ -4314,6 +4314,7 @@ async function startOfflineDownload() {
   const qari = activeQari();
   const refs = currentAudioRefs();
   const key = `${qari}|${offlineScopeLabel()}`;
+  audioDownload?.controller.abort(); // hanya satu unduhan berjalan
   const controller = new AbortController();
   audioDownload = { key, controller, done: 0, total: refs.length, bytes: 0 };
   drawOfflineAudio();
@@ -4326,12 +4327,12 @@ async function startOfflineDownload() {
         drawOfflineAudio();
       },
     });
-    audioDownload = null;
+    if (audioDownload?.controller === controller) audioDownload = null;
     await prepareLocalAudio(qari, refs);
     showToast('Audio tersimpan. Bisa diputar tanpa internet.');
   } catch (error) {
     const cancelled = error?.name === 'AbortError';
-    audioDownload = null;
+    if (audioDownload?.controller === controller) audioDownload = null;
     if (!cancelled) showToast(`Unduhan terhenti: ${navigator.onLine ? error.message : 'koneksi terputus'}. Ketuk lanjutkan untuk meneruskan.`);
   }
   drawOfflineAudio();
@@ -4341,7 +4342,13 @@ function bindOfflineAudio() {
   const section = document.querySelector('#offline-audio');
   if (!section) return;
   drawOfflineAudio();
-  prepareLocalAudio(activeQari(), currentAudioRefs()).catch(() => {});
+  // Catatan unduhan dicocokkan dengan file yang benar-benar ada, baru audio lokal disiapkan.
+  const qari = activeQari();
+  syncDownloadedWithCache(qari)
+    .then((changed) => { if (changed && !audioDownload) drawOfflineAudio(); })
+    .catch(() => {})
+    .then(() => prepareLocalAudio(qari, currentAudioRefs()))
+    .catch(() => {});
   section.addEventListener('click', async (event) => {
     if (event.target.closest('[data-offline-download]')) startOfflineDownload();
     else if (event.target.closest('[data-offline-cancel]')) audioDownload?.controller.abort();
@@ -5302,7 +5309,7 @@ function showToast(message, action = null) {
   const toast = document.querySelector('.toast');
   if (!toast) return;
   // Pesan berhasil diberi tanda centang; kegagalan, permintaan, dan proses berjalan tampil tanpa ikon.
-  const plain = /tidak dapat|gagal|terhenti|^pilih|^menyiapkan|sedang dipasang/i.test(message);
+  const plain = /tidak dapat|gagal|terhenti|^pilih|^menyiapkan|sedang dipasang|^versi baru/i.test(message);
   toast.innerHTML = `${plain ? '' : icon('check')}<span>${escapeHtml(message)}</span>${action ? `<button type="button" class="toast-action">${escapeHtml(action.label)}</button>` : ''}`;
   toast.classList.toggle('has-action', Boolean(action));
   toast.querySelector('.toast-action')?.addEventListener('click', () => {
@@ -5352,5 +5359,13 @@ bindDataSettings();
 showPendingNotice();
 applyScript();
 setTheme();
-if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }));
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }));
+  // Versi baru terpasang: tidak dimuat ulang paksa. Versi baru dipakai saat pindah halaman,
+  // atau langsung bila pengguna menekan "Perbarui".
+  navigator.serviceWorker.addEventListener('message', (event) => {
+    if (event.data?.type !== 'app-updated') return;
+    showToast('Versi baru Alsyams Qur\'an tersedia', { label: 'Perbarui', run: () => window.location.reload() });
+  });
+}
 renderIndex();
