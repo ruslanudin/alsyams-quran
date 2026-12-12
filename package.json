@@ -1,0 +1,20 @@
+{
+  "name": "nurquran",
+  "private": true,
+  "version": "1.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host"
+  },
+  "devDependencies": {
+    "vite": "^6.1.0"
+  },
+  "dependencies": {
+    "adhan": "^4.4.6",
+    "astronomy-engine": "^2.1.19",
+    "tajweed-highlight": "^1.0.4",
+    "tz-lookup": "^6.1.25"
+  }
+}

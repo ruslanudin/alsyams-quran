@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Teks bacaan (satuan rem) mengikuti ukuran huruf di pengaturan HP (Chrome Android 146+). -->
+    <meta name="text-scale" content="scale" />
+    <meta name="theme-color" content="#f6f7f2" />
+    <meta name="description" content="Terangi harimu dengan Al-Qur'an. Baca, dengarkan, dan hafalkan Al-Qur'an dengan terjemahan, tajwid berwarna, dan mode mushaf. Bisa dibuka offline." />
+    <meta name="author" content="Muhamad Ruslanudin" />
+    <!-- Pratinjau saat link dibagikan (WhatsApp, Telegram, Facebook, X) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Alsyams Qur'an" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:url" content="https://alquran.pesantrenperadaban.my.id/" />
+    <meta property="og:title" content="Alsyams Qur'an — Al-Qur'an Digital Pesantren Peradaban" />
+    <meta property="og:description" content="Terangi harimu dengan Al-Qur'an. Baca, dengarkan, dan hafalkan — dengan terjemahan, tajwid berwarna, dan mode mushaf." />
+    <meta property="og:image" content="https://alquran.pesantrenperadaban.my.id/og-image.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Alsyams Qur'an — Terangi harimu dengan Al-Qur'an" />
+    <meta name="twitter:card" content="summary_large_image" />    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <title>Alsyams Qur'an — Al-Qur'an Digital</title>
+    <script>
+      // Terapkan tema sebelum halaman digambar agar tidak berkedip terang saat berpindah halaman.
+      try {
+        var saved = JSON.parse(localStorage.getItem('nurquran-settings') || 'null');
+        var theme = saved ? (saved.theme || (saved.dark ? 'dark' : 'light')) : 'system';
+        if (theme === 'system') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = theme;
+      } catch (e) { /* Tema diterapkan oleh aplikasi setelah dimuat. */ }
+    </script>
+    <script>
+      // Pengaman halaman putih: jika file aplikasi gagal dimuat (misalnya cache lama menunjuk ke file
+      // yang sudah dihapus), bersihkan cache aplikasi lalu muat ulang satu kali secara otomatis.
+      (function () {
+        var KEY = 'nurquran-recovered';
+        function appIsEmpty() { var app = document.getElementById('app'); return !app || !app.children.length; }
+        function resetAndReload() {
+          var tasks = [];
+          if ('serviceWorker' in navigator) {
+            tasks.push(navigator.serviceWorker.getRegistrations().then(function (list) {
+              return Promise.all(list.map(function (reg) { return reg.unregister(); }));
+            }));
+          }
+          if (window.caches) {
+            tasks.push(caches.keys().then(function (keys) {
+              return Promise.all(keys.filter(function (key) { return key.indexOf('nurquran-shell') === 0; })
+                .map(function (key) { return caches.delete(key); }));
+            }));
+          }
+          Promise.all(tasks).catch(function () {}).then(function () { location.reload(); });
+        }
+        function showHelp(reason) {
+          if (!appIsEmpty() || document.getElementById('boot-error')) return;
+          var box = document.createElement('div');
+          box.id = 'boot-error';
+          box.setAttribute('style', 'max-width:420px;margin:18vh auto;padding:24px;font:15px/1.6 system-ui,sans-serif;color:#173a32;text-align:center');
+          box.innerHTML = '<h1 style="font-size:20px;margin:0 0 8px">Aplikasi belum dapat dibuka</h1>'
+            + '<p style="margin:0 0 16px;color:#52645a">' + reason + '</p>'
+            + '<button type="button" style="padding:11px 18px;border:0;border-radius:4px;background:#245c49;color:#fff;font-size:15px">Muat ulang</button>';
+          box.querySelector('button').onclick = resetAndReload;
+          document.body.appendChild(box);
+        }
+        window.addEventListener('error', function (event) {
+          var target = event.target;
+          var isFile = target && (target.tagName === 'SCRIPT' || (target.tagName === 'LINK' && target.rel === 'stylesheet'));
+          if (isFile && /\/assets\//.test(target.src || target.href || '')) {
+            var tried = false;
+            try { tried = sessionStorage.getItem(KEY) === '1'; sessionStorage.setItem(KEY, '1'); } catch (e) { tried = true; }
+            if (!tried) resetAndReload();
+            else showHelp('File aplikasi gagal dimuat. Periksa koneksi internet, lalu tekan Muat ulang.');
+          } else if (!isFile) {
+            setTimeout(function () { showHelp('Browser ini mungkin terlalu lama. Perbarui browser (Chrome/Safari) lalu coba lagi.'); }, 1500);
+          }
+        }, true);
+        setTimeout(function () { showHelp('Pemuatan terlalu lama. Periksa koneksi internet, lalu tekan Muat ulang.'); }, 25000);
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
