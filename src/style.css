@@ -820,6 +820,32 @@ span.mushaf-end { cursor: default; }
 .segmented.script-choice button { width: auto; min-width: 0; padding: 0 12px; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .choice-group.script-group button { white-space: nowrap; }
 
+/* ---------- Data & privasi ---------- */
+.data-settings { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.6; }
+.data-privacy { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--green-soft); color: var(--ink); }
+.data-privacy .icon { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--green); }
+.data-summary { margin: 8px 0 0; color: var(--muted); font-size: 12.5px; }
+.data-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.data-action { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.data-action:hover, .data-action:focus-visible { border-color: var(--green); background: var(--green-soft); }
+.data-action .icon { flex: none; width: 20px; height: 20px; color: var(--green); }
+.data-action span { display: flex; flex-direction: column; min-width: 0; }
+.data-action strong { font-size: 14px; }
+.data-action small { color: var(--muted); font-size: 11.5px; line-height: 1.35; }
+.data-clear { margin-top: 10px; padding: 4px 0; border: 0; background: none; color: var(--red); font-size: 13px; font-weight: 600; cursor: pointer; }
+.data-dialog { max-width: 440px; }
+.data-lead { margin: 4px 0 8px; font-size: 14px; }
+.data-list { display: grid; gap: 6px; margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--green-soft); list-style: none; font-size: 13.5px; }
+.data-list li { display: flex; gap: 8px; align-items: flex-start; }
+.data-list .icon { flex: none; width: 16px; height: 16px; margin-top: 3px; color: var(--green); }
+.data-empty { margin: 0; color: var(--muted); }
+.data-warning { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+.data-dialog-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 16px; }
+.data-dialog-actions .text-button { padding: 6px 0; border: 0; background: none; color: var(--green); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.data-dialog-actions .primary-button { border: 0; cursor: pointer; font: inherit; font-weight: 700; margin-left: auto; }
+.data-dialog-actions .primary-button.danger { background: var(--red); }
+@media (max-width: 380px) { .data-actions { grid-template-columns: 1fr; } }
+
 /* ---------- Tentang aplikasi ---------- */
 .about-app { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.6; }
 .about-app p { margin: 6px 0 0; }

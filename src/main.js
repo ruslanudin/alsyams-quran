@@ -6,6 +6,9 @@ import {
 import { icon, BRAND_MARK } from './icons.js';
 import { shareAyahImage, shareTextImage, textImageFits } from './share.js';
 import {
+  backupFileName, clearAppData, collectBackup, dataFromStorage, parseBackup, restoreBackup, summarizeData,
+} from './backup.js';
+import {
   loadSearchIndex, searchIndexReady, isArabicQuery, normalizeArabic, parseReference, queryTerms, searchVerses, highlightPattern,
 } from './search.js';
 import { ASMAUL_HUSNA_ARABIC } from './asmaul-husna-arabic.js';
@@ -530,6 +533,17 @@ function shell(content, { player = false, nav = false } = {}) {
       <label class="setting-row"><span><strong>Terjemahan Inggris</strong><small>Pickthall</small></span><input type="checkbox" data-pref="english"></label>
       <div class="setting-row"><div><strong>Audio offline</strong><small id="offline-total">Unduh per surah/juz lewat tombol Alat saat membaca</small></div><button type="button" class="text-button danger" id="offline-clear" hidden>${icon('trash')}Hapus semua</button></div>
       <p class="settings-note">Warna tajwid adalah bantuan belajar dasar, bukan pengganti bimbingan guru.</p>
+      <section class="data-settings" aria-labelledby="data-settings-title">
+        <span class="eyebrow" id="data-settings-title">DATA &amp; PRIVASI</span>
+        <p class="data-privacy">${icon('lock')}<span>Penanda, progres, hafalan, dan catatan hanya tersimpan di perangkat ini. Tanpa akun, tidak dikirim ke server mana pun.</span></p>
+        <p class="data-summary" id="data-summary"></p>
+        <div class="data-actions">
+          <button type="button" class="data-action" data-backup-export>${icon('download')}<span><strong>Cadangkan</strong><small>Simpan semua data ke satu file</small></span></button>
+          <button type="button" class="data-action" data-backup-import>${icon('upload')}<span><strong>Pulihkan</strong><small>Dari file cadangan</small></span></button>
+        </div>
+        <input type="file" id="backup-file" accept="application/json,.json" hidden>
+        <button type="button" class="text-button danger data-clear" data-data-clear>${icon('trash')}Hapus semua data</button>
+      </section>
       <section class="about-app" aria-labelledby="about-title">
         <span class="eyebrow" id="about-title">TENTANG APLIKASI</span>
         <p class="about-name"><strong>Alsyams Qur'an</strong> <small>versi ${APP_VERSION}</small></p>
@@ -542,6 +556,7 @@ function shell(content, { player = false, nav = false } = {}) {
         <p class="about-credits">Sumber: teks &amp; terjemahan EQuran.id · tata letak mushaf, data hukum tajwid &amp; audio sinkron QuranCDN (Quran.com) · terjemahan Inggris AlQuran Cloud · audio anak EveryAyah. Huruf: LPMQ Isep Misbah (Lajnah Pentashihan Mushaf Al-Qur'an, Kemenag RI), KFGQPC Hafs, dan kaligrafi nama surah dari Quran.com (Quran Foundation). Teks Kemenag mengikuti Rasm Usmani Mushaf Standar Indonesia.</p>
       </section>
     </dialog>
+    <dialog id="data-dialog" class="settings-dialog data-dialog" aria-labelledby="data-dialog-title"></dialog>
     <dialog id="install-dialog" class="settings-dialog install-dialog">
       <form method="dialog" class="settings-head"><div><span class="eyebrow">PASANG APLIKASI</span><h2>Tambahkan ke layar utama</h2></div><button class="icon-button" aria-label="Tutup panduan">${icon('close')}</button></form>
       <div class="install-body"></div>
@@ -5061,6 +5076,7 @@ function syncOfflineTotal() {
 
 function syncSettingsDialog() {
   syncOfflineTotal();
+  syncDataSummary();
   const dialog = document.querySelector('#settings-dialog');
   dialog.querySelectorAll('[data-pref]').forEach((input) => { input.checked = Boolean(preferences[input.dataset.pref]); });
   dialog.querySelectorAll('[data-script]').forEach((button) => {
@@ -5082,6 +5098,164 @@ function syncSettingsDialog() {
 function openSettings() {
   syncSettingsDialog();
   openDialog(document.querySelector('#settings-dialog'));
+}
+
+/* ---------- Data & privasi: cadangkan, pulihkan, hapus ---------- */
+
+const LAST_BACKUP_KEY = 'nurquran-last-backup';
+const NOTICE_KEY = 'nurquran-notice'; // sessionStorage: pesan yang ditampilkan setelah halaman dimuat ulang
+let pendingBackup = null;
+
+function formatLongDate(date) {
+  return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+function syncDataSummary() {
+  const summary = document.querySelector('#data-summary');
+  if (!summary) return;
+  let lines = [];
+  try { lines = summarizeData(dataFromStorage(localStorage)); } catch { /* penyimpanan diblokir */ }
+  const last = new Date(localStorage.getItem(LAST_BACKUP_KEY) ?? '');
+  const lastText = Number.isNaN(last.getTime()) ? 'Belum pernah dicadangkan.' : `Cadangan terakhir: ${formatLongDate(last)}.`;
+  summary.textContent = lines.length ? `${lastText} Tersimpan: ${lines.slice(0, 3).join(' · ')}${lines.length > 3 ? ' · dan lainnya' : ''}.` : 'Belum ada data yang tersimpan di perangkat ini.';
+  document.querySelector('[data-data-clear]')?.toggleAttribute('hidden', !lines.length && !totalDownloadedBytes());
+}
+
+function dataListMarkup(lines) {
+  return lines.length
+    ? `<ul class="data-list">${lines.map((line) => `<li>${icon('check')}<span>${escapeHtml(line)}</span></li>`).join('')}</ul>`
+    : '<p class="data-empty">Tidak ada data.</p>';
+}
+
+function openDataDialog(mode) {
+  const dialog = document.querySelector('#data-dialog');
+  if (!dialog) return;
+  const head = (eyebrow, title) => `<form method="dialog" class="settings-head"><div><span class="eyebrow">${eyebrow}</span><h2 id="data-dialog-title">${title}</h2></div><button class="icon-button" aria-label="Tutup">${icon('close')}</button></form>`;
+  const backupFirst = '<button type="button" class="text-button" data-backup-export>' + `${icon('download')}Cadangkan data saat ini dulu</button>`;
+  if (mode === 'restore' && pendingBackup) {
+    const when = pendingBackup.exportedAt ? formatLongDate(pendingBackup.exportedAt) : 'tanggal tidak diketahui';
+    dialog.innerHTML = `${head('PULIHKAN DATA', 'Pulihkan dari cadangan?')}
+      <p class="data-lead">Cadangan tanggal <strong>${escapeHtml(when)}</strong> berisi:</p>
+      ${dataListMarkup(summarizeData(pendingBackup.data))}
+      <p class="data-warning">Data yang sekarang ada di perangkat ini akan <strong>diganti</strong> dengan isi cadangan.</p>
+      <div class="data-dialog-actions">${backupFirst}<button type="button" class="primary-button" data-backup-confirm>Pulihkan</button></div>`;
+  } else {
+    let lines = [];
+    try { lines = summarizeData(dataFromStorage(localStorage)); } catch { /* penyimpanan diblokir */ }
+    const audio = totalDownloadedBytes();
+    if (audio) lines.push(`Audio offline ${formatMb(audio)}`);
+    dialog.innerHTML = `${head('HAPUS DATA', 'Hapus semua data?')}
+      <p class="data-lead">Yang akan dihapus dari perangkat ini:</p>
+      ${dataListMarkup(lines)}
+      <p class="data-warning">Tindakan ini <strong>tidak bisa dibatalkan</strong>. Simpan cadangan dulu bila data ingin dipakai lagi.</p>
+      <div class="data-dialog-actions">${backupFirst}<button type="button" class="primary-button danger" data-data-clear-confirm>Hapus semua</button></div>`;
+  }
+  openDialog(dialog);
+}
+
+async function exportBackup() {
+  try {
+    const now = new Date();
+    localStorage.setItem(LAST_BACKUP_KEY, now.toISOString());
+    const backup = collectBackup(localStorage, { now, appVersion: APP_VERSION });
+    const name = backupFileName(now);
+    const blob = new Blob([JSON.stringify(backup, null, 1)], { type: 'application/json' });
+    const file = typeof File === 'function' ? new File([blob], name, { type: 'application/json' }) : null;
+    // Di HP, menu Bagikan memudahkan menyimpan ke Drive, WhatsApp, atau File. Di komputer langsung diunduh.
+    if ((isIos || isAndroid) && file && navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: 'Cadangan Alsyams Qur\'an' });
+        showToast('Cadangan siap disimpan');
+        syncDataSummary();
+        return;
+      } catch (error) {
+        if (error?.name === 'AbortError') {
+          syncDataSummary();
+          return;
+        }
+      }
+    }
+    const url = URL.createObjectURL(blob);
+    const link = Object.assign(document.createElement('a'), { href: url, download: name });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    showToast('Cadangan diunduh');
+    syncDataSummary();
+  } catch {
+    showToast('Cadangan tidak dapat dibuat di perangkat ini');
+  }
+}
+
+async function readBackupFile(file) {
+  if (!file) return;
+  try {
+    pendingBackup = parseBackup(await file.text());
+    openDataDialog('restore');
+  } catch (error) {
+    pendingBackup = null;
+    showToast(error.message || 'File cadangan tidak dapat dibaca');
+  }
+}
+
+function reloadWithNotice(message) {
+  try { sessionStorage.setItem(NOTICE_KEY, message); } catch { /* pesan opsional */ }
+  window.location.reload();
+}
+
+function confirmRestore() {
+  if (!pendingBackup) return;
+  try {
+    restoreBackup(localStorage, pendingBackup);
+    pendingBackup = null;
+    reloadWithNotice('Data berhasil dipulihkan');
+  } catch (error) {
+    showToast(error.message || 'Cadangan tidak dapat dipulihkan');
+  }
+}
+
+async function confirmClearData() {
+  try {
+    await deleteAllAudio().catch(() => {});
+    clearAppData(localStorage);
+    reloadWithNotice('Semua data di perangkat ini telah dihapus');
+  } catch {
+    showToast('Data tidak dapat dihapus');
+  }
+}
+
+// Dipasang sekali di document (halaman digambar ulang setiap pindah menu).
+function bindDataSettings() {
+  document.addEventListener('change', (event) => {
+    const input = event.target;
+    if (input?.id !== 'backup-file') return;
+    readBackupFile(input.files?.[0]);
+    input.value = '';
+  });
+  document.addEventListener('click', (event) => {
+    const dataDialog = document.querySelector('#data-dialog');
+    if (event.target === dataDialog) {
+      const rect = dataDialog.getBoundingClientRect();
+      const inside = event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
+      if (!inside) closeDialog(dataDialog);
+      return;
+    }
+    if (event.target.closest('[data-backup-export]')) exportBackup();
+    else if (event.target.closest('[data-backup-import]')) document.querySelector('#backup-file')?.click();
+    else if (event.target.closest('[data-data-clear]')) openDataDialog('clear');
+    else if (event.target.closest('[data-backup-confirm]')) confirmRestore();
+    else if (event.target.closest('[data-data-clear-confirm]')) confirmClearData();
+  });
+}
+
+function showPendingNotice() {
+  try {
+    const message = sessionStorage.getItem(NOTICE_KEY);
+    if (!message) return;
+    sessionStorage.removeItem(NOTICE_KEY);
+    setTimeout(() => showToast(message), 300);
+  } catch { /* abaikan */ }
 }
 
 function selectorFor(element) {
@@ -5174,6 +5348,8 @@ window.addEventListener('scroll', () => {
 }, { passive: true });
 
 try { sessionStorage.removeItem('nurquran-recovered'); } catch { /* Abaikan. */ }
+bindDataSettings();
+showPendingNotice();
 applyScript();
 setTheme();
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }));
