@@ -91,12 +91,14 @@ export function markAyahsRead(list) {
     changed = true;
   }
   if (!changed) return { reachedTarget: false, completedKhatam: false };
+  // Dibulatkan sebelum dibandingkan: 1 + 0,2 × 5 dihitung komputer sebagai 1,9999…, bukan 2.
+  const total = Math.round(pages * 1000) / 1000;
   data.today.idx = [...todaySet];
-  data.days[data.today.date] = Math.round(pages * 1000) / 1000;
+  data.days[data.today.date] = total;
   data.bits = encodeBits(bits);
   write(data);
   return {
-    reachedTarget: before < data.target && pages >= data.target,
+    reachedTarget: before < data.target && total >= data.target,
     completedKhatam: !wasComplete && countBits(bits) >= TOTAL,
   };
 }

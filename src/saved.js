@@ -72,7 +72,11 @@ export function addCollection(name) {
   const data = read();
   const same = data.collections.find((item) => item.name.toLocaleLowerCase('id') === clean.toLocaleLowerCase('id'));
   if (same) return same.id;
-  const id = `k${Date.now().toString(36)}`;
+  // Waktu + angka acak, dan dipastikan belum dipakai: dua koleksi yang dibuat pada milidetik yang sama tetap berbeda.
+  let id;
+  do {
+    id = `k${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  } while (data.collections.some((item) => item.id === id));
   data.collections.push({ id, name: clean });
   write(data);
   return id;

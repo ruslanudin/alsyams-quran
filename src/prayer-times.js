@@ -101,9 +101,57 @@ function datePartsInTimeZone(date, timeZone) {
   };
 }
 
+function deviceTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  } catch {
+    return '';
+  }
+}
+
+// Garis perbatasan Kalimantan Barat–Sarawak (perkiraan kasar, [bujur, lintang]).
+const BORNEO_BORDER = [
+  [109.64, 2.08], [109.62, 1.7], [109.8, 1.4], [110.2, 1.18], [110.36, 1.0], [110.8, 0.95],
+  [111.3, 1.0], [111.84, 1.0], [112.2, 1.35], [112.6, 1.55], [113.0, 1.45], [113.6, 1.25], [114.1, 1.45],
+];
+
+// Jarak (dalam derajat) dari titik ke garis perbatasan; ±0,2° ≈ 22 km.
+function nearBorneoBorder(latitude, longitude, limit = 0.2) {
+  for (let i = 1; i < BORNEO_BORDER.length; i += 1) {
+    const [x1, y1] = BORNEO_BORDER[i - 1];
+    const [x2, y2] = BORNEO_BORDER[i];
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const t = Math.max(0, Math.min(1, ((longitude - x1) * dx + (latitude - y1) * dy) / (dx * dx + dy * dy)));
+    if (Math.hypot(longitude - (x1 + t * dx), latitude - (y1 + t * dy)) < limit) return true;
+  }
+  return false;
+}
+
+// tz-lookup memakai peta zona waktu yang disederhanakan, sehingga meleset di ujung wilayah Indonesia
+// (mis. Sabang terbaca India, Jayapura terbaca Papua Nugini). Koreksi di bawah hanya berlaku bila
+// hasilnya zona negara tetangga padahal koordinatnya di sisi Indonesia.
+export function resolveTimeZone(latitude, longitude, device = deviceTimeZone()) {
+  const zone = tzLookup(latitude, longitude);
+  // Perbatasan Papua–Papua Nugini: garis 141° BT, kecuali tonjolan Sungai Fly (±6,3°–7,05° LS) yang masuk ke barat.
+  if (zone === 'Pacific/Port_Moresby' && latitude < 0 && latitude > -9.5) {
+    const border = latitude < -6.3 && latitude > -7.05 ? 140.85 : 141;
+    if (longitude < border) return 'Asia/Jayapura';
+  }
+  // Pulau Weh, Pulau Rondo, dan pesisir Aceh; Kepulauan Nikobar (India) ada di barat 94,5° BT.
+  if (zone === 'Asia/Kolkata' && longitude >= 94.5 && latitude < 6.5 && latitude > -6.5) return 'Asia/Jakarta';
+  // Perbatasan Kalimantan Barat–Sarawak berkelok dan tz-lookup meleset beberapa kilometer ke dua arah.
+  // Di jalur perbatasan itu, zona waktu perangkat (yang diatur jaringan seluler setempat) dipakai sebagai penentu.
+  if (nearBorneoBorder(latitude, longitude) &&(zone === 'Asia/Kuching' || zone === 'Asia/Pontianak')) {
+    if (device === 'Asia/Pontianak' || device === 'Asia/Jakarta') return 'Asia/Pontianak';
+    if (device === 'Asia/Kuching' || device === 'Asia/Kuala_Lumpur') return 'Asia/Kuching';
+  }
+  return zone;
+}
+
 export function getPrayerSchedule(location, now = new Date()) {
   if (!isValidPrayerLocation(location)) throw new Error('Koordinat lokasi tidak valid.');
-  const timeZone = tzLookup(location.latitude, location.longitude);
+  const timeZone = resolveTimeZone(location.latitude, location.longitude);
   const { year, month, day } = datePartsInTimeZone(now, timeZone);
   const date = new Date(year, month - 1, day);
   const parameters = CalculationMethod.Singapore();
