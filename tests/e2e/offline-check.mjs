@@ -54,8 +54,10 @@ async function run(name, device) {
       await navigator.serviceWorker.ready;
       const shell = (await caches.keys()).find((key) => key.startsWith('nurquran-shell-'));
       const requests = shell ? await (await caches.open(shell)).keys() : [];
-      return Boolean(navigator.serviceWorker.controller)
-        && requests.filter((request) => new URL(request.url).pathname.startsWith('/assets/')).length >= 2;
+      const assets = requests.map((request) => new URL(request.url).pathname).filter((path) => path.startsWith('/assets/'));
+      // Potongan kode yang baru dimuat saat tabnya dibuka juga harus sudah tersimpan.
+      return Boolean(navigator.serviceWorker.controller) && assets.length >= 2
+        && ['arbain-data', 'almatsurat-data', 'prayer-times', 'hijri-calendar'].every((chunk) => assets.some((path) => path.includes(chunk)));
     }), 'Service worker tidak menyimpan file aplikasi');
 
     server.kill();
@@ -63,6 +65,11 @@ async function run(name, device) {
 
     await page.goto(`${URL_BASE}/?kategori=asmaulhusna`);
     await waitFor(async () => (await count('[data-asma-open]')) === 99, 'Asmaul Husna tidak terbuka saat offline');
+    // Tab ini belum pernah dibuka saat online: datanya harus datang dari salinan service worker.
+    await page.goto(`${URL_BASE}/?kategori=arbain`);
+    await waitFor(async () => (await count('#arbain-list .arbain-card')) === 42, 'Arbain tidak terbuka saat offline');
+    await page.goto(`${URL_BASE}/?kategori=almatsurat&waktu=pagi`);
+    await waitFor(async () => (await count('#almatsurat-list .dhikr-counter')) > 10, "Al-Ma'tsurat tidak terbuka saat offline");
     await page.goto(URL_BASE);
     await waitFor(async () => (await count('#surah-grid a.surah-card')) === 114, 'Daftar surah tidak terbuka saat offline');
     if (errors.length) throw new Error(`Galat JavaScript: ${errors.join('; ')}`);

@@ -3,8 +3,8 @@
 import { test as base, expect } from '@playwright/test';
 
 const API = /^https:\/\/(equran\.id|api\.alquran\.cloud|api\.quran\.gading\.dev|api\.qurancdn\.com)\//;
-// Huruf Google, audio, peta, dan layanan lain tidak dibutuhkan tes: diblokir.
-const BLOCKED = /^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|everyayah\.com|[a-z0-9.-]*openstreetmap\.org|verses\.quran\.com|download\.quranicaudio\.com|cdn\.islamic\.network)\//;
+// Audio, peta, dan layanan lain tidak dibutuhkan tes: diblokir. (Huruf sudah disimpan di aplikasi sendiri.)
+const BLOCKED = /^https:\/\/(everyayah\.com|[a-z0-9.-]*openstreetmap\.org|verses\.quran\.com|download\.quranicaudio\.com|cdn\.islamic\.network)\//;
 const RECORD = process.env.RECORD_HAR === '1';
 
 function harName(testInfo) {

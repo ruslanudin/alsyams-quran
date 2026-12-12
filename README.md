@@ -30,7 +30,7 @@ Build produksi: `npm run build`, lalu pratinjau dengan `npm run preview`.
 | Perintah | Isi |
 | --- | --- |
 | `npm test` | Tes unit (Vitest): pencarian, progres, ayat tersimpan, jadwal shalat, mushaf, cadangan data, audio offline, keutuhan data konten. Kurang dari 1 detik. |
-| `npm run test:e2e` | Tes ujung-ke-ujung (Playwright) di browser sungguhan, tampilan desktop dan HP, terhadap hasil build. Jawaban API diputar ulang dari rekaman di `tests/e2e/har/`, jadi tidak butuh internet. |
+| `npm run test:e2e` | Tes ujung-ke-ujung (Playwright) di browser sungguhan, tampilan desktop dan HP, terhadap hasil build. Jawaban API diputar ulang dari rekaman di `tests/e2e/har/`, jadi tidak butuh internet. Termasuk pemeriksaan aksesibilitas otomatis (axe-core, WCAG 2.2 AA: kontras, nama tombol, ukuran target sentuh) di tema terang, gelap, dan sepia, serta fokus keyboard. |
 | `npm run test:offline` | Uji PWA: buka aplikasi sekali, matikan server, pastikan aplikasi tetap terbuka. |
 | `npm run test:all` | Semua di atas. |
 | `npm run test:e2e:record` | Rekam ulang jawaban API (butuh internet). Jalankan bila menambah tes atau API berubah. |

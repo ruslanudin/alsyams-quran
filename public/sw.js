@@ -4,14 +4,19 @@ const BUILD_ID = '__BUILD_ID__';
 const SHELL_CACHE = `nurquran-shell-${BUILD_ID}`;
 const DATA_CACHE = 'nurquran-data-v1';
 const AUDIO_CACHE = 'nurquran-audio-v1'; // Audio offline unduhan pengguna: jangan pernah dihapus saat pembaruan.
-const SHELL_URLS = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/fonts/UthmanicHafs.woff2', '/fonts/LPMQ-IsepMisbah.woff2', '/fonts/SurahNames.woff2'];
+const SHELL_URLS = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/fonts/UthmanicHafs.woff2', '/fonts/LPMQ-IsepMisbah.woff2', '/fonts/SurahNames.woff2',
+  '/fonts/DMSans-latin.woff2', '/fonts/DMSans-latin-ext.woff2', '/fonts/Manrope-latin.woff2', '/fonts/Manrope-latin-ext.woff2',
+  '/fonts/AmiriQuran-arabic.woff2', '/fonts/AmiriQuran-latin.woff2'];
+// Diisi saat build dengan semua file /assets (lihat vite.config.js).
+const BUILD_ASSETS = [/*__BUILD_ASSETS__*/];
 const NAVIGATION_TIMEOUT = 4000; // sinyal lemah: setelah 4 detik pakai salinan offline
 // File JS dimuat sebagai modul (membawa header Origin), sedangkan salinan disimpan tanpa header itu.
 // Bila server mengirim "Vary: Origin", pencocokan biasa gagal: abaikan Vary.
 const MATCH = { ignoreVary: true };
 const fromCache = (request) => caches.match(request, MATCH);
 
-// Saat dipasang, simpan juga file JS/CSS yang dipakai index.html, agar aplikasi siap dibuka offline
+// Saat dipasang, simpan juga semua file JS/CSS hasil build (termasuk yang baru dimuat saat tab tertentu
+// dibuka), agar aplikasi siap dibuka offline
 // sejak kunjungan pertama dan langsung setelah pembaruan.
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -19,7 +24,7 @@ self.addEventListener('install', (event) => {
     await cache.addAll(SHELL_URLS.map((url) => new Request(url, { cache: 'reload' })));
     const page = await cache.match('/index.html', MATCH);
     const html = page ? await page.text() : '';
-    const assets = [...new Set(html.match(/\/assets\/[^"'\s)]+/g) ?? [])];
+    const assets = [...new Set([...(html.match(/\/assets\/[^"'\s)]+/g) ?? []), ...BUILD_ASSETS])];
     await cache.addAll(assets);
   })());
   self.skipWaiting();

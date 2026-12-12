@@ -30,10 +30,11 @@ test.describe("Al-Ma'tsurat", () => {
     await openApp(page, '/?kategori=almatsurat&waktu=pagi');
     const counter = page.locator('.dhikr-counter[data-almatsurat-count="istiadha"]');
     await expect(counter).toBeVisible();
-    await expect(counter).toHaveAttribute('aria-label', /: 0 dari 1/);
+    // Nama yang dibaca pembaca layar: hitungan lalu nama bacaannya.
+    await expect(counter).toHaveAccessibleName(/^0 dari 1\s*,\s*Isti/);
     await counter.click();
-    await expect(counter).toHaveAttribute('aria-label', /: 1 dari 1/);
+    await expect(counter).toHaveAccessibleName(/^Selesai, 1 dari 1\s*,\s*Isti/);
     await page.reload();
-    await expect(page.locator('.dhikr-counter[data-almatsurat-count="istiadha"]')).toHaveAttribute('aria-label', /: 1 dari 1/);
+    await expect(page.locator('.dhikr-counter[data-almatsurat-count="istiadha"]')).toHaveAccessibleName(/^Selesai, 1 dari 1\s*,\s*Isti/);
   });
 });

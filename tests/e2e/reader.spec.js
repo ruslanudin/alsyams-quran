@@ -26,4 +26,20 @@ test.describe('Pembaca surah', () => {
     await openApp(page, '/');
     await expect(page.locator('a.surah-card.is-last-read')).toHaveAttribute('href', '/?nomor=112');
   });
+
+  test('surah panjang digambar bertahap sampai lengkap, dan lompat ke ayat tetap jalan', async ({ page }) => {
+    await openApp(page, '/?nomor=36');
+    await expect(page.locator('article.verse').first()).toBeVisible();
+    // Ayat sisanya ditambahkan saat browser senggang, sampai semuanya ada.
+    await expect(page.locator('article.verse')).toHaveCount(83);
+    await page.locator('[data-bookmark="80"]').click();
+    await expect(page.locator('#ayah-80')).toHaveClass(/last-read/);
+  });
+
+  test('membuka ayat jauh di surah panjang langsung menampilkan ayat itu', async ({ page }) => {
+    await openApp(page, '/?nomor=36&ayat=75');
+    await expect(page.locator('#ayah-75')).toBeInViewport();
+    await expect(page.locator('article.verse')).toHaveCount(83);
+    await expect(page.locator('#ayah-75')).toBeInViewport();
+  });
 });
