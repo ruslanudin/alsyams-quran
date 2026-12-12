@@ -22,7 +22,7 @@ jobs:
       - name: Pasang browser
         run: npx playwright install --with-deps chromium
       - name: Tes ujung-ke-ujung (desktop & mobile)
-        run: npx playwright test
+        run: npx playwright test --project=desktop --project=mobile
       - name: Uji offline (PWA)
         run: node tests/e2e/offline-check.mjs
       - name: Simpan laporan bila gagal
@@ -30,6 +30,33 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: laporan-playwright
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  # Mesin Safari (WebKit, tampilan iPhone). Sementara bersifat informasi: kegagalannya tidak membuat
+  # tanda merah pada job utama, sampai hasilnya stabil.
+  safari:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Pasang browser
+        run: npx playwright install --with-deps webkit
+      - name: Tes ujung-ke-ujung (iPhone, WebKit)
+        run: npx playwright test --project=iphone
+      - name: Simpan laporan bila gagal
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: laporan-safari
           path: |
             playwright-report/
             test-results/

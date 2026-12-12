@@ -6,6 +6,31 @@ const SAMPLE = {
   'nurquran-arbain-hafal': JSON.stringify([1]),
 };
 
+test.describe('Sumber, status data, dan privasi', () => {
+  test('halaman sumber menampilkan status data, lalu pindah ke kebijakan privasi', async ({ page }) => {
+    // Buka satu surah dulu agar ada data tersimpan untuk dihitung.
+    await openApp(page, '/?nomor=112');
+    await expect(page.locator('article.verse')).toHaveCount(4);
+    await openApp(page);
+    await page.locator('#settings-button').click();
+    await page.locator('#settings-dialog [data-info-open="sources"]').click();
+    const sheet = page.locator('#info-sheet');
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator('#info-sheet-title')).toHaveText('Sumber & data');
+    // Al-Ikhlas, ditambah surah "Ayat hari ini" dari beranda.
+    await expect(sheet.locator('.info-list')).toContainText(/Surah tersimpan untuk offline\s*[1-9]\d* dari 114/);
+    await expect(sheet.locator('.info-sources li').first()).toContainText('EQuran.id');
+    await expect(sheet.locator('.info-chip.pending').first()).toBeVisible();
+
+    await sheet.locator('[data-info-open="privacy"]').click();
+    await expect(sheet.locator('#info-sheet-title')).toHaveText('Kebijakan privasi');
+    await expect(sheet).toContainText('Quran Foundation');
+    await expect(sheet).toContainText('Nominatim');
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+  });
+});
+
 test.describe('Data & privasi', () => {
   test.beforeEach(async ({ page }) => {
     // Menu Bagikan di HP tidak bisa diuji otomatis: paksa jalur unduhan biasa.

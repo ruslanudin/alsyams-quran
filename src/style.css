@@ -876,6 +876,37 @@ span.mushaf-end { cursor: default; }
 .about-contact small { overflow: hidden; color: var(--muted); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
 .about-credits { margin-top: 12px !important; color: var(--muted); font-size: 11.5px; line-height: 1.6; }
 @media (max-width: 520px) { .about-contacts { grid-template-columns: 1fr; } }
+.about-links { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+@media (max-width: 520px) { .about-links { grid-template-columns: 1fr; } }
+.inline-link { display: inline; min-height: 24px; padding: 0; color: var(--green); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+
+/* ---------- Sumber & data, kebijakan privasi ---------- */
+.info-sheet { font-size: 14px; line-height: 1.6; }
+.info-tabs { display: flex; gap: 6px; padding: 14px 20px 0; }
+.info-tab { min-height: 36px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.info-tab.active { border-color: var(--green); background: var(--green-soft); color: var(--green); }
+.info-list { display: grid; gap: 0; margin: 8px 0 0; }
+.info-list > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.info-list dt { color: var(--muted); }
+.info-list dd { margin: 0; font-weight: 600; text-align: right; }
+.info-sheet code { padding: 1px 5px; border-radius: 4px; background: var(--green-soft); color: var(--ink); font-size: 12px; }
+.info-details { margin-top: 10px; }
+.info-details summary { min-height: 24px; color: var(--green); font-weight: 600; cursor: pointer; }
+.info-files { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.info-files li { display: flex; justify-content: space-between; gap: 10px; }
+.info-group { margin: 16px 0 6px; color: var(--muted); font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.info-sources { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.info-sources li { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.info-sources p { margin: 4px 0; }
+.info-sources small { display: block; color: var(--muted); font-size: 12.5px; }
+.info-source-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.info-source-head a { color: var(--ink); font-weight: 700; }
+.info-chip { padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.info-chip.ok { background: var(--green-soft); color: var(--green); }
+.info-chip.pending { border: 1px solid currentColor; color: var(--muted); }
+.info-privacy h3 { margin-top: 18px; }
+.info-privacy ul { margin: 6px 0 0; padding-left: 20px; }
+.info-privacy li + li { margin-top: 4px; }
 
 /* ---------- Daftar surah & juz v2: kartu ringkas ---------- */
 .catalog-tabs { border-radius: 999px; }

@@ -26,6 +26,9 @@ export default defineConfig({
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], channel } },
     { name: 'mobile', use: { ...devices['Pixel 7'], channel } },
+    // Mesin Safari (WebKit) dengan tampilan iPhone. Aktif di CI, atau di komputer sendiri dengan
+    // PW_WEBKIT=1 setelah `npx playwright install webkit`. Bukan pengganti uji di iPhone sungguhan.
+    ...(process.env.CI || process.env.PW_WEBKIT ? [{ name: 'iphone', use: { ...devices['iPhone 14'] } }] : []),
   ],
   webServer: {
     command: `npm run build && npx vite preview --port ${PORT} --strictPort`,

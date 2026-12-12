@@ -35,9 +35,17 @@ Build produksi: `npm run build`, lalu pratinjau dengan `npm run preview`.
 | `npm run test:all` | Semua di atas. |
 | `npm run test:e2e:record` | Rekam ulang jawaban API (butuh internet). Jalankan bila menambah tes atau API berubah. |
 
+Uji di HP sungguhan (pemasangan, audio saat layar mati, notifikasi, offline di Safari) memakai daftar periksa [docs/UJI-PERANGKAT.md](docs/UJI-PERANGKAT.md).
+
 Di Windows, tes memakai Microsoft Edge yang sudah terpasang. Di GitHub Actions ([.github/workflows/test.yml](.github/workflows/test.yml)) semua tes berjalan otomatis setiap kali kode di-push.
 
 ## Sumber data
+
+Daftar lengkap sumber, cara penyimpanan, dan status lisensinya ada di [src/data-sources.js](src/data-sources.js) dan tampil di aplikasi (Pengaturan → Tentang aplikasi → Sumber & data). Sumber bertanda "perlu konfirmasi" belum punya syarat pakai tertulis yang jelas. Kebijakan privasi: [PRIVACY.md](PRIVACY.md).
+
+**Pemeriksaan data.** Setiap jawaban API Al-Qur'an diperiksa sebelum dipakai dan disimpan ([src/validate.js](src/validate.js)): jumlah dan urutan ayat harus sesuai susunan mushaf (114 surah, 6.236 ayat, 30 juz, 604 halaman) dan teks tidak boleh kosong. Data yang gagal diperiksa tidak ditampilkan dan tidak menimpa salinan lama. Setiap permintaan dibatalkan bila tidak dijawab dalam 15 detik.
+
+**Versi data bawaan.** Sidik jari (SHA-256) data yang ikut di aplikasi tercatat di [src/data-manifest.json](src/data-manifest.json) dan dicek oleh `npm test`. Bila data sengaja diperbarui, jalankan `npm run data:manifest` lalu periksa perubahannya sebelum commit. Sidik jari ini mendeteksi perubahan yang tidak disengaja; ini bukan verifikasi terhadap mushaf resmi.
 
 - Teks Arab, transliterasi, terjemahan Indonesia, dan Tafsir Tahlili (lengkap) Kementerian Agama RI: [EQuran.id API v2](https://equran.id/apidev/v2)
 - Arba’in Nawawi (42 hadis, tersimpan di dalam aplikasi): teks Arab dari dataset terbuka [hadith-api](https://github.com/fawazahmed0/hadith-api) edisi `ara-nawawi`; judul, terjemahan Indonesia, dan keterangan sumber disusun untuk aplikasi ini.

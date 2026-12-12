@@ -1,6 +1,7 @@
 // Pencarian ayat: kata dalam terjemahan Indonesia, kata Arab (tanpa harakat), atau rujukan surah:ayat.
 // Data seluruh Al-Qur'an (public/data/search-id.json: terjemahan Kemenag; search-ar.json: teks Arab tanpa
 // harakat; keduanya dari alquran.cloud) diunduh sekali, ±300 KB / ±190 KB terkompres, lalu tersimpan untuk offline.
+import { validateSearchIndex } from './validate.js';
 
 const indexes = {};
 
@@ -20,18 +21,30 @@ export function isArabicQuery(query) {
 }
 
 // Teks tidak pernah berubah: bila sudah tersimpan di cache data aplikasi, langsung dipakai tanpa unduh ulang.
+// Isinya diperiksa (114 surah, 6.236 ayat) sebelum dipakai dan disimpan.
 async function loadJsonOnce(url) {
   const request = new Request(url);
   if ('caches' in window) {
     const cached = await caches.match(request).catch(() => null);
     if (cached) {
-      try { return await cached.json(); } catch { /* cache rusak: unduh ulang */ }
+      try { return validateSearchIndex(await cached.json()); } catch { /* cache rusak: unduh ulang */ }
     }
   }
-  const response = await fetch(request);
-  if (!response.ok) throw new Error(`Data pencarian gagal dimuat (${response.status})`);
-  if ('caches' in window) await caches.open('nurquran-data-v1').then((cache) => cache.put(request, response.clone())).catch(() => {});
-  return response.json();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30_000);
+  try {
+    const response = await fetch(request, { signal: controller.signal });
+    if (!response.ok) throw new Error(`Data pencarian gagal dimuat (${response.status})`);
+    const copy = response.clone();
+    const data = validateSearchIndex(await response.json());
+    if ('caches' in window) await caches.open('nurquran-data-v1').then((cache) => cache.put(request, copy)).catch(() => {});
+    return data;
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error('Data pencarian tidak terunduh. Periksa koneksi internet, lalu coba lagi.');
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function loadSearchIndex(kind) {

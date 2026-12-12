@@ -1,0 +1,35 @@
+{
+  "version": "5205f9bf22cf",
+  "files": [
+    {
+      "path": "public/data/search-id.json",
+      "label": "Indeks pencarian: terjemahan Indonesia (6.236 ayat)",
+      "sha256": "433d2ca3560e81c729b9eba570de92fc91ff2b383549b271c5390a3284209541"
+    },
+    {
+      "path": "public/data/search-ar.json",
+      "label": "Indeks pencarian: teks Arab tanpa harakat (6.236 ayat)",
+      "sha256": "1f9ccba13bc8116634108f045ea3e0d6272dd0cded02b592e11a8028cf3e796a"
+    },
+    {
+      "path": "src/asmaul-husna-data.js",
+      "label": "Asmaul Husna: nama Latin dan arti",
+      "sha256": "e6250fa03b3e4bc5d12317b98bbb8ae72bdd323d893e08d7b329edb1008219f9"
+    },
+    {
+      "path": "src/asmaul-husna-arabic.js",
+      "label": "Asmaul Husna: tulisan Arab berharakat",
+      "sha256": "acfae63f6c7d12cb2ebcbde9b04c9e60254b650a07f9c0dc325ccae2e0c52c51"
+    },
+    {
+      "path": "src/almatsurat-data.js",
+      "label": "Al-Ma’tsurat Sugra dan Kubra",
+      "sha256": "1a60a28694cfb37d6f80b3058d62815d9bda93574db623649328d06c13ccd49e"
+    },
+    {
+      "path": "src/arbain-data.js",
+      "label": "Arba’in Nawawi (42 hadis)",
+      "sha256": "ba6492df6ffad16741f1232cff992b7b68014a1e095dd0d2071962fcf9c5c331"
+    }
+  ]
+}

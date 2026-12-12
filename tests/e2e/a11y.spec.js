@@ -36,7 +36,28 @@ for (const theme of ['light', 'dark', 'sepia']) {
   });
 }
 
-test('fokus keyboard selalu terlihat di beranda', async ({ page }) => {
+for (const theme of ['light', 'dark', 'sepia']) {
+  test(`aksesibilitas halaman sumber dan privasi, tema ${theme}`, async ({ page }) => {
+    await page.addInitScript((value) => {
+      localStorage.setItem('nurquran-settings', JSON.stringify({ theme: value }));
+    }, theme);
+    await openApp(page);
+    await page.locator('#settings-button').click();
+    await page.locator('#settings-dialog [data-info-open="sources"]').click();
+    for (const kind of ['sources', 'privacy']) {
+      await page.locator(`#info-sheet [data-info-open="${kind}"]`).click();
+      await expect(page.locator(`#info-sheet [data-info-open="${kind}"]`)).toHaveAttribute('aria-pressed', 'true');
+      const { violations } = await new AxeBuilder({ page })
+        .include('#info-sheet')
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      expect(violations, `${kind} (${theme}):\n${describeViolations(violations)}`).toEqual([]);
+    }
+  });
+}
+
+test('fokus keyboard selalu terlihat di beranda', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'Safari secara bawaan tidak memindahkan fokus ke tautan dengan tombol Tab');
   await openApp(page, '/');
   await expect(page.locator('#surah-grid .surah-card').first()).toBeAttached();
   const problems = [];

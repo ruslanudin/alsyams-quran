@@ -4,6 +4,7 @@ import {
   TAJWEED_RULES, TAJWEED_FAMILIES, upgradeLegacyHtml, parseTajweedVerse, colorWord, colorVerseText,
 } from './tajweed.js';
 import { icon, BRAND_MARK } from './icons.js';
+import { validateApiData } from './validate.js';
 import { shareAyahImage, shareTextImage, textImageFits } from './share.js';
 import {
   backupFileName, clearAppData, collectBackup, dataFromStorage, parseBackup, restoreBackup, summarizeData,
@@ -273,27 +274,53 @@ function toArabicNumerals(value) {
   return String(value).replace(/\d/g, (digit) => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]);
 }
 
-async function fetchAndCacheJson(request) {
-  const response = await fetch(request);
-  if (!response.ok) throw new Error(`Permintaan data gagal (${response.status})`);
-  if ('caches' in window) {
-    await caches.open('nurquran-data-v1').then((cache) => cache.put(request, response.clone())).catch(() => {});
+const DATA_CACHE = 'nurquran-data-v1';
+const REQUEST_TIMEOUT = 15_000;
+
+// Permintaan yang tidak dijawab dalam 15 detik dibatalkan, agar halaman tidak menunggu tanpa akhir
+// saat sinyal lemah.
+async function fetchJsonWithTimeout(request) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
+  try {
+    const response = await fetch(request, { signal: controller.signal });
+    if (!response.ok) throw new Error(`Permintaan data gagal (${response.status})`);
+    const copy = response.clone();
+    return { data: await response.json(), copy };
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error('Server tidak menjawab. Periksa koneksi internet, lalu coba lagi.');
+    throw error;
+  } finally {
+    clearTimeout(timer);
   }
-  return response.json();
+}
+
+// Data diperiksa (jumlah dan urutan ayat, teks tidak kosong; lihat validate.js) sebelum dipakai dan sebelum
+// disimpan, sehingga jawaban server yang salah atau terpotong tidak pernah menimpa salinan yang benar.
+async function fetchAndCacheJson(request) {
+  const { data, copy } = await fetchJsonWithTimeout(request);
+  validateApiData(request.url, data);
+  if ('caches' in window) {
+    await caches.open(DATA_CACHE).then((cache) => cache.put(request, copy)).catch(() => {});
+  }
+  return data;
 }
 
 // Teks Al-Qur'an, terjemahan, dan tafsir tidak berubah, jadi data yang sudah tersimpan langsung dipakai
-// (cepat dan hemat kuota), lalu diperbarui diam-diam di latar belakang.
+// (cepat dan hemat kuota), lalu diperbarui di latar belakang hanya bila jawaban baru lolos pemeriksaan.
 async function getJson(url) {
   const request = new Request(url);
   if ('caches' in window) {
     const cached = await caches.match(request).catch(() => null);
     if (cached) {
       try {
-        const data = await cached.json();
+        const data = validateApiData(url, await cached.json());
         fetchAndCacheJson(request).catch(() => {});
         return data;
-      } catch { /* Cache rusak: ambil ulang dari jaringan. */ }
+      } catch {
+        // Salinan rusak atau tidak sesuai: dibuang, lalu diambil ulang dari internet.
+        caches.open(DATA_CACHE).then((cache) => cache.delete(request)).catch(() => {});
+      }
     }
   }
   return fetchAndCacheJson(request);
@@ -535,7 +562,7 @@ function shell(content, { player = false, nav = false } = {}) {
       <p class="settings-note">Warna tajwid adalah bantuan belajar dasar, bukan pengganti bimbingan guru.</p>
       <section class="data-settings" aria-labelledby="data-settings-title">
         <span class="eyebrow" id="data-settings-title">DATA &amp; PRIVASI</span>
-        <p class="data-privacy">${icon('lock')}<span>Penanda, progres, hafalan, dan catatan hanya tersimpan di perangkat ini. Tanpa akun, tidak dikirim ke server mana pun.</span></p>
+        <p class="data-privacy">${icon('lock')}<span>Penanda, progres, hafalan, dan catatan hanya tersimpan di perangkat ini. Tanpa akun dan tanpa pelacak; data ini tidak dikirim ke mana pun. <button type="button" class="text-button inline-link" data-info-open="privacy">Kebijakan privasi</button></span></p>
         <p class="data-summary" id="data-summary"></p>
         <div class="data-actions">
           <button type="button" class="data-action" data-backup-export>${icon('download')}<span><strong>Cadangkan</strong><small>Simpan semua data ke satu file</small></span></button>
@@ -554,6 +581,10 @@ function shell(content, { player = false, nav = false } = {}) {
           <a class="about-contact" href="mailto:ruslanudinm@gmail.com">${icon('mail')}<span><strong>Email</strong><small>ruslanudinm@gmail.com</small></span></a>
         </div>
         <p class="about-credits">Sumber: teks &amp; terjemahan EQuran.id · tata letak mushaf, data hukum tajwid &amp; audio sinkron QuranCDN (Quran.com) · terjemahan Inggris AlQuran Cloud · audio anak EveryAyah. Huruf: LPMQ Isep Misbah (Lajnah Pentashihan Mushaf Al-Qur'an, Kemenag RI), KFGQPC Hafs, dan kaligrafi nama surah dari Quran.com (Quran Foundation). Teks Kemenag mengikuti Rasm Usmani Mushaf Standar Indonesia.</p>
+        <div class="about-links">
+          <button type="button" class="data-action" data-info-open="sources">${icon('book')}<span><strong>Sumber &amp; data</strong><small>Lisensi, versi data, dan status offline</small></span></button>
+          <button type="button" class="data-action" data-info-open="privacy">${icon('lock')}<span><strong>Kebijakan privasi</strong><small>Apa yang disimpan dan dikirim</small></span></button>
+        </div>
       </section>
     </dialog>
     <dialog id="data-dialog" class="settings-dialog data-dialog" aria-labelledby="data-dialog-title"></dialog>
@@ -5325,6 +5356,7 @@ function openDataDialog(mode) {
     try { lines = summarizeData(dataFromStorage(localStorage)); } catch { /* penyimpanan diblokir */ }
     const audio = totalDownloadedBytes();
     if (audio) lines.push(`Audio offline ${formatMb(audio)}`);
+    lines.push('Salinan teks Al-Qur’an, tafsir, dan indeks pencarian untuk offline (diunduh lagi saat dibuka)');
     dialog.innerHTML = `${head('HAPUS DATA', 'Hapus semua data?')}
       <p class="data-lead">Yang akan dihapus dari perangkat ini:</p>
       ${dataListMarkup(lines)}
@@ -5399,6 +5431,7 @@ function confirmRestore() {
 async function confirmClearData() {
   try {
     await deleteAllAudio().catch(() => {});
+    if ('caches' in window) await caches.delete(DATA_CACHE).catch(() => {});
     clearAppData(localStorage);
     reloadWithNotice('Semua data di perangkat ini telah dihapus');
   } catch {
@@ -5427,7 +5460,43 @@ function bindDataSettings() {
     else if (event.target.closest('[data-data-clear]')) openDataDialog('clear');
     else if (event.target.closest('[data-backup-confirm]')) confirmRestore();
     else if (event.target.closest('[data-data-clear-confirm]')) confirmClearData();
+    const infoOpen = event.target.closest('[data-info-open]');
+    if (infoOpen) openInfoSheet(infoOpen.dataset.infoOpen);
+    else if (event.target.closest('[data-info-close]')) closeDialog(document.querySelector('#info-sheet'));
+    else if (event.target.id === 'info-sheet') {
+      const rect = event.target.getBoundingClientRect();
+      const inside = event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
+      if (!inside) closeDialog(event.target);
+    }
   });
+}
+
+// Halaman "Sumber & data" dan "Kebijakan privasi": modulnya dimuat saat pertama dibuka.
+async function openInfoSheet(kind) {
+  let module;
+  try {
+    module = await import('./info-sheet.js');
+  } catch {
+    showToast('Halaman ini belum dapat dibuka. Periksa koneksi, lalu coba lagi.');
+    return;
+  }
+  const status = kind === 'privacy' ? null : await module.collectDataStatus();
+  const markup = module.infoSheetMarkup(kind, {
+    appVersion: APP_VERSION, status, audioBytes: totalDownloadedBytes(), closeIcon: icon('close'),
+  });
+  const existing = document.querySelector('#info-sheet');
+  if (existing?.open) {
+    // Pindah tab di dalam lembar yang sama: isi diganti tanpa menutup.
+    const template = document.createElement('template');
+    template.innerHTML = markup;
+    existing.innerHTML = template.content.firstElementChild.innerHTML;
+    existing.querySelector(`[data-info-open="${kind}"]`)?.focus();
+    existing.scrollTop = 0;
+    return;
+  }
+  existing?.remove();
+  document.body.insertAdjacentHTML('beforeend', markup);
+  openDialog(document.querySelector('#info-sheet'));
 }
 
 function showPendingNotice() {

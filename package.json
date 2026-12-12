@@ -12,7 +12,8 @@
     "test:e2e": "playwright test",
     "test:e2e:record": "node tests/e2e/record.mjs",
     "test:offline": "vite build && node tests/e2e/offline-check.mjs",
-    "test:all": "vitest run && playwright test && node tests/e2e/offline-check.mjs"
+    "data:manifest": "node scripts/data-manifest.mjs",
+    "test:all":"vitest run && playwright test && node tests/e2e/offline-check.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
