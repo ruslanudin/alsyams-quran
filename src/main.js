@@ -29,6 +29,10 @@ import {
   clearPrayerLocation, formatPrayerDate, formatPrayerTime, getPrayerSchedule,
   loadPrayerLocation, reverseGeocodePrayerLocation, savePrayerLocation,
 } from './prayer-times.js';
+import {
+  almatsuratDayFor, almatsuratPeriodAt, almatsuratStreakFrom, dailyIndex, defaultAlmatsuratBoundaries,
+  arbainMatcher, asmaMatcher, localDayString, setAlmatsuratHistory, shiftDay, weeklyIndex,
+} from './daily.js';
 
 const API_ID = 'https://equran.id/api/v2';
 const API_EN = 'https://api.alquran.cloud/v1';
@@ -695,8 +699,7 @@ function continueLinkMarkup(lastSurah) {
 const DAILY_AYAHS = [[94, 5], [94, 6], [13, 28], [93, 5], [16, 128], [29, 69], [21, 87], [55, 13], [40, 60], [14, 7], [64, 11], [65, 3], [20, 114], [39, 53]];
 
 function dailyAyahRef() {
-  const localDay = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
-  return DAILY_AYAHS[localDay % DAILY_AYAHS.length];
+  return DAILY_AYAHS[dailyIndex(DAILY_AYAHS.length)];
 }
 
 // Salam Arab lalu sapaan sesuai waktu.
@@ -1714,20 +1717,13 @@ function setAsmaHafal(number, hafal) {
   }
 }
 
-// Pencarian Latin longgar: "rahim", "Ar-Rahiim", dan "ar rahim" dianggap sama.
-function looseLatin(text) {
-  return String(text).toLocaleLowerCase('id').normalize('NFD').replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]/g, '').replace(/([aiu])\1+/g, '$1');
-}
-
 function asmaByNumber(number) {
   return asmaulHusna[number - 1] ?? null;
 }
 
 // Asma hari ini: berganti setiap hari, berurutan 1–99.
 function asmaOfToday() {
-  const localDay = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
-  return asmaulHusna[localDay % asmaulHusna.length];
+  return asmaulHusna[dailyIndex(asmaulHusna.length)];
 }
 
 function asmaTodayMarkup() {
@@ -1745,18 +1741,12 @@ function drawAsmaulHusna() {
   const grid = document.querySelector('#asma-grid');
   if (!search || !grid) return;
   const raw = search.value.trim();
-  const term = raw.toLocaleLowerCase('id');
-  const loose = looseLatin(raw);
-  const arabicTerm = normalizeArabic(term);
+  const matchesQuery = asmaMatcher(raw);
   const hafal = asmaHafal();
   const matches = asmaulHusna.filter((item) => {
     if (asmaFilter === 'hafal' && !hafal.has(item.urutan)) return false;
     if (asmaFilter === 'belum' && hafal.has(item.urutan)) return false;
-    if (!raw) return true;
-    if (/^\d+$/.test(raw)) return item.urutan === Number(raw);
-    return item.arti.toLocaleLowerCase('id').includes(term)
-      || (loose && looseLatin(item.latin).includes(loose))
-      || (arabicTerm && normalizeArabic(item.arabWithHarakat).includes(arabicTerm));
+    return matchesQuery(item);
   });
   grid.innerHTML = matches.length
     ? matches.map((item) => {
@@ -1982,10 +1972,7 @@ function arbainByNumber(number) {
 
 // Hadis pekan ini: berganti setiap Senin, berurutan 1–42 (pas untuk target satu hadis per pekan).
 function arbainOfWeek() {
-  const localDay = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
-  const week = Math.floor((localDay - 4) / 7); // hari ke-4 sejak 1 Jan 1970 adalah Senin
-  const total = ARBAIN_HADITHS.length;
-  return ARBAIN_HADITHS[((week % total) + total) % total];
+  return ARBAIN_HADITHS[weeklyIndex(ARBAIN_HADITHS.length)];
 }
 
 function arbainWeekMarkup() {
@@ -2026,16 +2013,12 @@ function drawArbain() {
   const list = document.querySelector('#arbain-list');
   if (!list) return;
   const raw = document.querySelector('#arbain-search')?.value.trim() ?? '';
-  const term = raw.toLocaleLowerCase('id');
-  const arabicTerm = normalizeArabic(term);
+  const matchesQuery = arbainMatcher(raw);
   const memorized = arbainMemorized();
   const matches = ARBAIN_HADITHS.filter((hadith) => {
     if (arbainFilter === 'hafal' && !memorized.has(hadith.number)) return false;
     if (arbainFilter === 'belum' && memorized.has(hadith.number)) return false;
-    if (!raw) return true;
-    if (/^\d+$/.test(raw)) return hadith.number === Number(raw);
-    return `${hadith.title} ${hadith.narrator} ${hadith.meaning} ${hadith.source}`.toLocaleLowerCase('id').includes(term)
-      || (arabicTerm && normalizeArabic(hadith.arabic).includes(arabicTerm));
+    return matchesQuery(hadith);
   });
   list.innerHTML = matches.length
     ? matches.map((hadith) => `<button type="button" class="arbain-card" data-arbain-card="${hadith.number}" data-arbain-open="${hadith.number}">
@@ -2272,35 +2255,17 @@ function almatsuratBoundaries(now = new Date()) {
       if (time('fajr') && time('asr')) value = { fajr: time('fajr'), asr: time('asr') };
     } catch { /* pakai perkiraan jam */ }
   }
-  if (!value) {
-    const at = (hour, minute) => {
-      const date = new Date(now);
-      date.setHours(hour, minute, 0, 0);
-      return date;
-    };
-    value = { fajr: at(4, 30), asr: at(15, 0) };
-  }
+  value ??= defaultAlmatsuratBoundaries(now);
   almatsuratBoundaryCache = { key: cacheKey, value };
   return value;
 }
 
 function autoAlmatsuratPeriod(now = new Date()) {
-  const { fajr, asr } = almatsuratBoundaries(now);
-  return now >= fajr && now < asr ? 'pagi' : 'petang';
+  return almatsuratPeriodAt(now, almatsuratBoundaries(now));
 }
 
-function localDayString(date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-
-// Dzikir petang yang dibaca lewat tengah malam (sebelum Subuh) masih dihitung untuk hari sebelumnya.
 function almatsuratDay(now = new Date()) {
-  if (almatsuratPeriod === 'petang' && now < almatsuratBoundaries(now).fajr) {
-    const yesterday = new Date(now);
-    yesterday.setDate(yesterday.getDate() - 1);
-    return localDayString(yesterday);
-  }
-  return localDayString(now);
+  return almatsuratDayFor(now, almatsuratPeriod, almatsuratBoundaries(now).fajr);
 }
 
 function almatsuratStorageKey() {
@@ -2334,34 +2299,8 @@ function almatsuratHistory() {
   return history && typeof history === 'object' && !Array.isArray(history) ? history : {};
 }
 
-function setAlmatsuratHistory(history, day, period, version, complete) {
-  const versions = new Set(history[day]?.[period] ?? []);
-  if (complete) versions.add(version);
-  else versions.delete(version);
-  history[day] = { ...history[day], [period]: [...versions] };
-  if (!versions.size) delete history[day][period];
-  if (!Object.keys(history[day]).length) delete history[day];
-}
-
-function shiftDay(day, delta) {
-  const [year, month, date] = day.split('-').map(Number);
-  return localDayString(new Date(year, month - 1, date + delta));
-}
-
-// Hari berturut-turut untuk waktu ini; bila hari ini belum selesai, hitung sampai kemarin.
 function almatsuratStreak(period) {
-  const history = almatsuratHistory();
-  const doneOn = (day) => Boolean(history[day]?.[period]?.length);
-  let day = almatsuratDay();
-  if (!doneOn(day)) day = shiftDay(day, -1);
-  let streak = 0;
-  while (doneOn(day) && streak < 3660) {
-    streak += 1;
-    day = shiftDay(day, -1);
-  }
-  const today = almatsuratDay();
-  const lastWeek = Array.from({ length: 7 }, (_, i) => shiftDay(today, -i)).filter(doneOn).length;
-  return { streak, lastWeek };
+  return almatsuratStreakFrom(almatsuratHistory(), period, almatsuratDay());
 }
 
 // Sekali saat dibuka: isi riwayat dari hitungan harian lama, lalu hapus hitungan lebih dari 7 hari
