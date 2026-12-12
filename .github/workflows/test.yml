@@ -1,0 +1,36 @@
+# Menjalankan semua tes setiap kali kode di-push ke main atau ada pull request.
+name: Tes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Tes unit
+        run: npm test
+      - name: Pasang browser
+        run: npx playwright install --with-deps chromium
+      - name: Tes ujung-ke-ujung (desktop & mobile)
+        run: npx playwright test
+      - name: Uji offline (PWA)
+        run: node tests/e2e/offline-check.mjs
+      - name: Simpan laporan bila gagal
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: laporan-playwright
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

@@ -3,4 +3,6 @@ dist/
 dist.zip
 dist-*.zip
 *.log
+test-results/
+playwright-report/
 .DS_Store

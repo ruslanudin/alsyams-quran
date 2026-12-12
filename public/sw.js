@@ -6,6 +6,10 @@ const DATA_CACHE = 'nurquran-data-v1';
 const AUDIO_CACHE = 'nurquran-audio-v1'; // Audio offline unduhan pengguna: jangan pernah dihapus saat pembaruan.
 const SHELL_URLS = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/fonts/UthmanicHafs.woff2', '/fonts/LPMQ-IsepMisbah.woff2', '/fonts/SurahNames.woff2'];
 const NAVIGATION_TIMEOUT = 4000; // sinyal lemah: setelah 4 detik pakai salinan offline
+// File JS dimuat sebagai modul (membawa header Origin), sedangkan salinan disimpan tanpa header itu.
+// Bila server mengirim "Vary: Origin", pencocokan biasa gagal: abaikan Vary.
+const MATCH = { ignoreVary: true };
+const fromCache = (request) => caches.match(request, MATCH);
 
 // Saat dipasang, simpan juga file JS/CSS yang dipakai index.html, agar aplikasi siap dibuka offline
 // sejak kunjungan pertama dan langsung setelah pembaruan.
@@ -13,7 +17,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL_CACHE);
     await cache.addAll(SHELL_URLS.map((url) => new Request(url, { cache: 'reload' })));
-    const page = await cache.match('/index.html');
+    const page = await cache.match('/index.html', MATCH);
     const html = page ? await page.text() : '';
     const assets = [...new Set(html.match(/\/assets\/[^"'\s)]+/g) ?? [])];
     await cache.addAll(assets);
@@ -62,7 +66,7 @@ const delay = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 async function handleNavigation(event) {
   const network = fetch(event.request).then((response) => putInShell('/index.html', response));
   event.waitUntil(network.then(() => {}, () => {}));
-  const cachedPage = () => caches.match('/index.html');
+  const cachedPage = () => fromCache('/index.html');
   try {
     return await Promise.race([
       network,
@@ -87,7 +91,7 @@ self.addEventListener('fetch', (event) => {
 
   // File di /assets/ punya nama unik per versi (hash), jadi aman diambil dari cache dulu.
   if (url.pathname.startsWith('/assets/')) {
-    event.respondWith(caches.match(request).then((cached) => cached
+    event.respondWith(fromCache(request).then((cached) => cached
       || fetch(request).then((response) => putInShell(request, response))));
     return;
   }
@@ -95,5 +99,5 @@ self.addEventListener('fetch', (event) => {
   // File lain (manifest, ikon, huruf): internet dulu, cache sebagai cadangan.
   event.respondWith(fetch(request)
     .then((response) => putInShell(request, response))
-    .catch(async () => (await caches.match(request)) || Response.error()));
+    .catch(async () => (await fromCache(request)) || Response.error()));
 });

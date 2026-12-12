@@ -1,0 +1,29 @@
+import { expect, openApp, test } from './fixtures.js';
+
+test.describe('Pembaca surah', () => {
+  test('menampilkan semua ayat Al-Ikhlas', async ({ page }) => {
+    await openApp(page, '/?nomor=112');
+    await expect(page.locator('article.verse')).toHaveCount(4);
+    await expect(page.locator('article.verse').first().locator('.arabic-text')).toBeVisible();
+  });
+
+  test('penanda bacaan hanya berubah lewat tombol, dan bisa dibatalkan', async ({ page }) => {
+    await openApp(page, '/?nomor=112');
+    await expect(page.locator('article.verse')).toHaveCount(4);
+    // Membuka surah atau mengetuk ayat tidak mengubah penanda.
+    await page.locator('#ayah-3 .arabic-text').click();
+    await expect(page.locator('article.verse.last-read')).toHaveCount(0);
+
+    await page.locator('[data-bookmark="2"]').click();
+    await expect(page.locator('#ayah-2')).toHaveClass(/last-read/);
+    const toast = page.locator('.toast');
+    await expect(toast).toContainText('Ayat 2 ditandai');
+    await toast.getByRole('button', { name: 'Batalkan' }).click();
+    await expect(page.locator('article.verse.last-read')).toHaveCount(0);
+
+    await page.locator('[data-bookmark="3"]').click();
+    await expect(page.locator('#ayah-3')).toHaveClass(/last-read/);
+    await openApp(page, '/');
+    await expect(page.locator('a.surah-card.is-last-read')).toHaveAttribute('href', '/?nomor=112');
+  });
+});

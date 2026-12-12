@@ -1,0 +1,62 @@
+import { expect, openApp, test } from './fixtures.js';
+
+const SAMPLE = {
+  'nurquran-last-read': JSON.stringify({ number: 112, name: 'Al-Ikhlas', ayah: 3 }),
+  'nurquran-asma-hafal': JSON.stringify([1, 2, 3]),
+  'nurquran-arbain-hafal': JSON.stringify([1]),
+};
+
+test.describe('Data & privasi', () => {
+  test.beforeEach(async ({ page }) => {
+    // Menu Bagikan di HP tidak bisa diuji otomatis: paksa jalur unduhan biasa.
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true });
+    });
+  });
+
+  test('cadangkan, hapus semua, lalu pulihkan', async ({ page }) => {
+    await openApp(page);
+    await page.evaluate((sample) => Object.entries(sample).forEach(([key, value]) => localStorage.setItem(key, value)), SAMPLE);
+    await page.reload();
+
+    // Cadangkan
+    await page.locator('#settings-button').click();
+    await expect(page.locator('#data-summary')).toContainText('Hafalan Asmaul Husna: 3 dari 99');
+    const downloadPromise = page.waitForEvent('download');
+    await page.locator('#settings-dialog [data-backup-export]').click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/^alsyams-quran-cadangan-\d{4}-\d{2}-\d{2}\.json$/);
+    const file = await download.path();
+
+    // Hapus semua data
+    await page.locator('#settings-dialog [data-data-clear]').click();
+    const dataDialog = page.locator('#data-dialog');
+    await expect(dataDialog).toContainText('Hafalan Hadis Arbain: 1 dari 42');
+    await dataDialog.locator('[data-data-clear-confirm]').click();
+    await expect(page.locator('.toast')).toContainText('telah dihapus');
+    expect(await page.evaluate(() => localStorage.getItem('nurquran-asma-hafal'))).toBeNull();
+    await expect(page.locator('a.surah-card.is-last-read')).toHaveCount(0);
+
+    // Pulihkan
+    await page.locator('#settings-button').click();
+    const chooserPromise = page.waitForEvent('filechooser');
+    await page.locator('#settings-dialog [data-backup-import]').click();
+    await (await chooserPromise).setFiles(file);
+    await expect(dataDialog).toContainText('Hafalan Asmaul Husna: 3 dari 99');
+    await dataDialog.locator('[data-backup-confirm]').click();
+    await expect(page.locator('.toast')).toContainText('berhasil dipulihkan');
+    const restored = await page.evaluate((keys) => keys.map((key) => localStorage.getItem(key)), Object.keys(SAMPLE));
+    expect(restored).toEqual(Object.values(SAMPLE));
+    await expect(page.locator('a.surah-card.is-last-read')).toHaveAttribute('href', '/?nomor=112');
+  });
+
+  test('file yang bukan cadangan ditolak dengan pesan jelas', async ({ page }) => {
+    await openApp(page);
+    await page.locator('#settings-button').click();
+    const chooserPromise = page.waitForEvent('filechooser');
+    await page.locator('#settings-dialog [data-backup-import]').click();
+    await (await chooserPromise).setFiles({ name: 'foto.json', mimeType: 'application/json', buffer: Buffer.from('{"bukan":"cadangan"}') });
+    await expect(page.locator('.toast')).toContainText('bukan file cadangan');
+    await expect(page.locator('#data-dialog')).toBeHidden();
+  });
+});
