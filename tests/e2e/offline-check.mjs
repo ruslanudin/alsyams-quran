@@ -21,7 +21,8 @@ function startServer() {
   child.stderr.on('data', (chunk) => { output += chunk; });
   child.on('exit', () => { exited = true; });
   return {
-    ready: () => output.includes(`:${PORT}`),
+    // Di CI Vite mewarnai nomor port (kode ANSI di antara ":" dan angka), jadi warnanya dibuang dulu.
+    ready: () => output.replace(/\x1b\[[0-9;]*m/g, '').includes(`:${PORT}`),
     output: () => output,
     exited: () => exited,
     kill: () => child.kill(),
