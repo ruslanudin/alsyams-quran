@@ -18,6 +18,11 @@ export const test = base.extend({
   // dan memakai internet sungguhan untuk kunjungan pertama.
   recordedApi: [true, { option: true }],
   context: async ({ context, recordedApi }, use, testInfo) => {
+    // Ajakan pasang aplikasi (muncul beberapa detik setelah beranda dibuka di HP) bisa menutupi tombol
+    // yang sedang dites: anggap sudah ditutup. Tes ajakan pasang sendiri menghapus tanda ini.
+    await context.addInitScript(() => {
+      try { if (!localStorage.getItem('nurquran-install-later')) localStorage.setItem('nurquran-install-later', String(Date.now())); } catch { /* abaikan */ }
+    });
     if (!recordedApi) {
       await use(context);
       return;

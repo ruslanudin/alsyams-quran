@@ -43,6 +43,7 @@ function persist(next, { render = true } = {}) {
     ui.ctx.showToast('Catatan tidak dapat disimpan di perangkat ini');
   }
   if (render) draw();
+  ui.ctx.onChange?.();
 }
 
 // Teks (identitas, muhasabah) disimpan sesudah berhenti mengetik, tanpa menggambar ulang agar kursor tidak lompat.
@@ -51,6 +52,7 @@ function persistQuietly(next) {
   clearTimeout(ui.saveTimer);
   ui.saveTimer = setTimeout(() => {
     try { saveState(ui.state, localStorage, today()); } catch { ui.ctx.showToast('Catatan tidak dapat disimpan di perangkat ini'); }
+    ui.ctx.onChange?.();
   }, 400);
 }
 
@@ -280,6 +282,10 @@ function settingsMarkup() {
       <label class="mutabaah-toggle"><input type="checkbox" data-mt-paraf-enable ${paraf.enabled ? 'checked' : ''}><span>Minta paraf setiap hari <small>Pemaraf memeriksa isian di HP yang sama lalu menulis namanya</small></span></label>
       <label class="mutabaah-field" ${paraf.enabled ? '' : 'hidden'}><span>Sebutan pemaraf</span><input type="text" maxlength="40" data-mt-paraf-label value="${escapeHtml(paraf.label)}" placeholder="Orang tua / wali"></label>
     </section>
+    <section class="mutabaah-settings" aria-labelledby="mt-remind-title">
+      <h3 id="mt-remind-title">Pengingat</h3>
+      <label class="mutabaah-toggle"><input type="checkbox" data-mt-remind ${ui.state.remind ? 'checked' : ''}><span>Ingatkan bila hari ini belum diisi <small>Kartu pengingat di beranda, dan tanda di ikon aplikasi bila aplikasi sudah dipasang di layar utama. Muncul saat aplikasi dibuka, tanpa notifikasi.</small></span></label>
+    </section>
     <section class="mutabaah-settings" aria-labelledby="mt-items-title">
       <h3 id="mt-items-title">Amalan yang dicatat</h3>
       ${GROUPS.map((group) => {
@@ -482,6 +488,7 @@ function bind(root) {
     else if (data.mtEnable) persist(setItemEnabled(ui.state, data.mtEnable, input.checked));
     else if (data.mtTarget) persist(setTarget(ui.state, data.mtTarget, input.value));
     else if ('mtParafEnable' in data) persist({ ...ui.state, paraf: { ...ui.state.paraf, enabled: input.checked } });
+    else if ('mtRemind' in data) persist({ ...ui.state, remind: input.checked });
     else if ('mtStart' in data) { ui.start = input.value; draw(); }
     else if ('mtEnd' in data) { ui.end = input.value; draw(); }
     else if (input.name === 'type' && input.closest('[data-mt-add]')) {

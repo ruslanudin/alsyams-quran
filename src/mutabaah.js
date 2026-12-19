@@ -78,6 +78,7 @@ export function defaultState() {
     targets: {},
     custom: [],
     paraf: { enabled: false, label: ROLES.umum.parafLabel, signer: '' },
+    remind: true,
     days: {},
     weeks: {},
   };
@@ -114,6 +115,7 @@ export function normalizeState(raw) {
   const profile = raw.profile && typeof raw.profile === 'object' ? raw.profile : {};
   for (const key of Object.keys(state.profile)) state.profile[key] = text(profile[key], 80);
   state.custom = normalizeCustom(raw.custom);
+  state.remind = raw.remind !== false;
   const known = new Set([...ITEMS.map((item) => item.id), ...state.custom.map((item) => item.id)]);
   state.off = Array.isArray(raw.off) ? [...new Set(raw.off.filter((id) => known.has(id)))] : [];
   if (raw.targets && typeof raw.targets === 'object') {
@@ -420,6 +422,12 @@ export function setWeekNote(state, day, field, value) {
   if (week.best || week.improve || week.next) weeks[start] = week;
   else delete weeks[start];
   return { ...state, weeks };
+}
+
+// Pengingat (kartu di beranda dan tanda di ikon aplikasi): hanya untuk yang sudah mulai memakai
+// mutabaah, pengingatnya tidak dimatikan, dan hari ini belum ada isian sama sekali.
+export function needsReminder(state, today) {
+  return Boolean(state.role && state.remind && !dayScore(state, today).filled);
 }
 
 // Ringkasan singkat untuk daftar data di Pengaturan → Data & privasi.

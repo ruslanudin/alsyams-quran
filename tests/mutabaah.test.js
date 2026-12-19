@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ITEMS, MUTABAAH_KEY, activeItems, addCustomItem, applyRole, changedAfterParaf, clearParaf, dayScore, daysBetween,
   defaultState, loadState, mutabaahDataLine, normalizeState, removeCustomItem, saveState, setItemEnabled, setParaf,
-  setTarget, setValue, setWeekNote, shareText, streak, summarize, valueOf, weekStart, profileFields, profileLine,
+  setTarget, setValue, setWeekNote, shareText, streak, summarize, valueOf, weekStart, profileFields, profileLine, needsReminder,
 } from '../src/mutabaah.js';
 import { summarizeData } from '../src/backup.js';
 
@@ -193,5 +193,22 @@ describe('mutabaah: identitas', () => {
     expect(text).toContain('Kelas / hujroh: 7A / Hujroh Al-Fatih');
     expect(text).toContain('Asal pesantren: Pesantren Peradaban');
     expect(text).toContain('Musyrif/ah: Ustadz Ahmad');
+  });
+});
+
+describe('mutabaah: pengingat', () => {
+  it('hanya untuk yang sudah memakai mutabaah dan hari ini belum diisi', () => {
+    expect(needsReminder(defaultState(), '2026-12-21')).toBe(false);
+    let s = santri();
+    expect(needsReminder(s, '2026-12-21')).toBe(true);
+    s = setValue(s, '2026-12-21', 'olahraga', 1);
+    expect(needsReminder(s, '2026-12-21')).toBe(false);
+    expect(needsReminder(s, '2026-12-22')).toBe(true);
+    expect(needsReminder({ ...s, remind: false }, '2026-12-22')).toBe(false);
+  });
+
+  it('pengingat menyala bila belum pernah diatur, dan pilihan mati tersimpan', () => {
+    expect(normalizeState({ role: 'umum' }).remind).toBe(true);
+    expect(normalizeState({ role: 'umum', remind: false }).remind).toBe(false);
   });
 });
