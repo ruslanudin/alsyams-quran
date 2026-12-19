@@ -30,6 +30,7 @@ import {
   almatsuratDayFor, almatsuratPeriodAt, almatsuratStreakFrom, dailyIndex, defaultAlmatsuratBoundaries,
   arbainMatcher, asmaMatcher, localDayString, setAlmatsuratHistory, shiftDay, weeklyIndex,
 } from './daily.js';
+import { loadState as loadMutabaah, dayScore as mutabaahDayScore } from './mutabaah.js';
 
 const API_ID = 'https://equran.id/api/v2';
 const API_EN = 'https://api.alquran.cloud/v1';
@@ -58,6 +59,7 @@ const QUICK_ACCESS = [
   { href: '/?kategori=asmaulhusna', arabic: 'الأسماء الحسنى', name: 'Asmaul Husna' },
   { href: '/?kategori=almatsurat', arabic: 'أذكار الصباح والمساء', name: 'Al-Ma’tsurat' },
   { href: '/?kategori=arbain', arabic: 'الأربعون النووية', name: 'Arba’in Nawawi' },
+  { href: '/?kategori=mutabaah', arabic: 'المتابعة اليومية', name: 'Mutabaah' },
 ];
 const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5];
 const REPEAT_AYAH_OPTIONS = [1, 2, 3, 5, 10];
@@ -71,7 +73,7 @@ function withKidsAudio(audio, surahNumber, ayahNumber) {
   return { ...(audio ?? {}), [KIDS_RECITER_ID]: kidsAudioUrl(surahNumber, ayahNumber) };
 }
 
-const APP_VERSION = '1.1';
+const APP_VERSION = '1.2';
 const app = document.querySelector('#app');
 const ALMATSURAT_DISPLAY_FIELDS = ['arabic', 'latin', 'meaning', 'english'];
 const ALMATSURAT_DISPLAY_LABELS = { arabic: 'Arab', latin: 'Latin', meaning: 'Indonesia', english: 'Inggris' };
@@ -856,7 +858,7 @@ function prayerTimesMarkup() {
 function renderIndex() {
   const last = readJson('nurquran-last-read', null);
   const requestedCatalog = new URLSearchParams(location.search).get('kategori');
-  const hasCatalog = ['surah', 'juz', 'tersimpan', 'asmaulhusna', 'almatsurat', 'arbain'].includes(requestedCatalog);
+  const hasCatalog = ['surah', 'juz', 'tersimpan', 'asmaulhusna', 'almatsurat', 'arbain', 'mutabaah'].includes(requestedCatalog);
   const activeCatalog = hasCatalog ? requestedCatalog : 'surah';
   const savedTotal = savedCount();
   // data-view hanya berpengaruh di HP: 'home' menampilkan beranda, 'catalog' menampilkan daftar pilihan.
@@ -869,6 +871,7 @@ function renderIndex() {
     <section class="quick-access" aria-label="Akses cepat"><span class="eyebrow">AKSES CEPAT</span><div class="quick-list">${QUICK_ACCESS.map((item) => `<a class="quick-chip" href="${item.href}"><span lang="ar" dir="rtl">${item.arabic}</span><strong>${item.name}</strong></a>`).join('')}</div></section>
     ${asmaTodayMarkup()}
     <section class="progress-card" id="progress-card" aria-label="Progres tilawah">${progressCardMarkup()}</section>
+    ${mutabaahHomeMarkup()}
     <nav class="catalog-tabs" aria-label="Pilih daftar bacaan"><div class="catalog-tabs-track">
       <button type="button" class="catalog-tab ${activeCatalog === 'surah' ? 'active' : ''}" data-catalog-tab="surah" aria-pressed="${activeCatalog === 'surah'}">${icon('book')}Daftar surah</button>
       <button type="button" class="catalog-tab ${activeCatalog === 'juz' ? 'active' : ''}" data-catalog-tab="juz" aria-pressed="${activeCatalog === 'juz'}">${icon('layers')}Daftar juz</button>
@@ -876,6 +879,7 @@ function renderIndex() {
       <button type="button" class="catalog-tab ${activeCatalog === 'asmaulhusna' ? 'active' : ''}" data-catalog-tab="asmaulhusna" aria-pressed="${activeCatalog === 'asmaulhusna'}">${icon('star')}Asmaul Husna</button>
       <button type="button" class="catalog-tab ${activeCatalog === 'almatsurat' ? 'active' : ''}" data-catalog-tab="almatsurat" aria-pressed="${activeCatalog === 'almatsurat'}">${icon('sunrise')}Al-Ma’tsurat</button>
       <button type="button" class="catalog-tab ${activeCatalog === 'arbain' ? 'active' : ''}" data-catalog-tab="arbain" aria-pressed="${activeCatalog === 'arbain'}">${icon('book')}Arba’in Nawawi</button>
+      <button type="button" class="catalog-tab ${activeCatalog === 'mutabaah' ? 'active' : ''}" data-catalog-tab="mutabaah" aria-pressed="${activeCatalog === 'mutabaah'}">${icon('checklist')}Mutabaah</button>
     </div></nav>
     <section class="surah-section" id="surah-catalog" ${activeCatalog === 'surah' ? '' : 'hidden'}><div class="section-heading"><div><span class="eyebrow">INDEKS SURAH</span><h2>Daftar surah <span class="count-badge" id="surah-count"></span></h2></div></div>
       <div class="catalog-toolbar"><label class="search-box">${icon('search')}<input id="surah-search" type="search" placeholder="Cari surah, kata dalam ayat, atau 2:255" aria-label="Cari surah, kata dalam ayat terjemahan atau Arab, atau nomor surah:ayat" autocomplete="off" enterkeyhint="search"><kbd>/</kbd></label>
@@ -947,6 +951,10 @@ function renderIndex() {
       <p class="almatsurat-source">Al-Arba‘in An-Nawawiyyah karya Imam An-Nawawi (w. 676 H). Teks Arab dari dataset terbuka hadith-api (edisi ara-nawawi); judul, terjemahan Indonesia, dan keterangan sumber disusun untuk aplikasi ini.</p>
       ${arbainReaderMarkup()}
     </section>
+    <section class="surah-section mutabaah-catalog" id="mutabaah-catalog" ${activeCatalog === 'mutabaah' ? '' : 'hidden'}>
+      <div class="section-heading"><div><span class="eyebrow">CATATAN AMALAN HARIAN</span><h2>Mutabaah Yaumiyah</h2></div><p class="data-note">Tersimpan di perangkat ini</p></div>
+      <div id="mutabaah-root" class="mutabaah-root"><p class="mutabaah-small">Memuat…</p></div>
+    </section>
   </main>`, { nav: true });
   bindShell();
   bindSavedCatalog();
@@ -961,6 +969,7 @@ function renderIndex() {
   if (activeCatalog === 'almatsurat') drawAlmatsurat({ resume: true });
   bindArbain();
   if (activeCatalog === 'arbain') drawArbain();
+  if (activeCatalog === 'mutabaah') openMutabaah();
   loadDailyAyah();
   fillHijriDate();
   // Salam Arab tampil sebesar mungkin dalam satu baris: bila melebihi lebar hero, hurufnya dikecilkan seperlunya.
@@ -1033,7 +1042,9 @@ function renderIndex() {
     document.querySelector('#asmaulhusna-catalog').hidden = catalog !== 'asmaulhusna';
     document.querySelector('#almatsurat-catalog').hidden = catalog !== 'almatsurat';
     document.querySelector('#arbain-catalog').hidden = catalog !== 'arbain';
+    document.querySelector('#mutabaah-catalog').hidden = catalog !== 'mutabaah';
     if (catalog === 'arbain') drawArbain();
+    if (catalog === 'mutabaah') openMutabaah();
     if (catalog === 'tersimpan') drawSavedCatalog();
     if (catalog === 'asmaulhusna') loadAsmaulHusna();
     if (catalog === 'almatsurat') drawAlmatsurat({ resume: true });
@@ -1062,6 +1073,30 @@ function renderIndex() {
   } else {
     loadSurahList();
   }
+}
+
+/* ---------- Mutabaah Yaumiyah (tampilan di mutabaah-view.js, dimuat saat tab dibuka) ---------- */
+
+let mutabaahModule = null;
+function openMutabaah() {
+  const root = document.querySelector('#mutabaah-root');
+  if (!root) return;
+  mutabaahModule ??= import('./mutabaah-view.js');
+  mutabaahModule.then((module) => module.mountMutabaah(root, { showToast })).catch(() => {
+    mutabaahModule = null;
+    root.innerHTML = '<p class="mutabaah-small">Mutabaah belum dapat dibuka. Periksa koneksi, lalu coba lagi.</p>';
+  });
+}
+
+function mutabaahHomeMarkup() {
+  const state = loadMutabaah();
+  const score = state.role ? mutabaahDayScore(state, localDayString(new Date())) : null;
+  const text = !score ? 'Catat shalat, tilawah, dan dzikir harian' : score.filled ? `${score.done} dari ${score.total} amalan mencapai target` : 'Belum diisi hari ini';
+  return `<a class="mutabaah-home" href="/?kategori=mutabaah" style="--p:${score?.percent ?? 0}">
+    <span class="mutabaah-home-ring">${score ? `<b>${score.percent}%</b>` : icon('checklist')}</span>
+    <span><span class="eyebrow">MUTABAAH YAUMIYAH</span><strong>${text}</strong></span>
+    ${icon('chevronRight')}
+  </a>`;
 }
 
 async function loadSurahList() {

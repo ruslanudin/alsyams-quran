@@ -1,6 +1,12 @@
 # Alsyams Qur'an
 
-PWA Al-Qur'an digital dengan indeks 114 surah, teks Arab, transliterasi, terjemahan Indonesia dan Pickthall, tafsir, serta panduan warna tajwid dasar.
+**Al-Qur'an digital Pesantren Peradaban** — aplikasi web (PWA) untuk membaca, mendengarkan, menghafal, dan mengamalkan Al-Qur'an setiap hari. Bisa dipasang di layar utama HP dan dibuka offline.
+
+- **Situs:** [alquran.pesantrenperadaban.my.id](https://alquran.pesantrenperadaban.my.id) (cadangan: [alsyams-quran.vercel.app](https://alsyams-quran.vercel.app))
+- **Pengembang:** Muhamad Ruslanudin · © 2026 alsyamsDev Production
+- **Untuk:** santri, asatidz, dan masyarakat umum
+
+Isinya: 114 surah dengan teks Arab (Mushaf Standar Indonesia dan Mushaf Madinah), transliterasi, terjemahan Indonesia dan Inggris (Pickthall), tafsir Kemenag, warna tajwid dasar, audio banyak qari, mode hafalan, jadwal shalat, Al-Ma’tsurat, Asmaul Husna, Arba’in Nawawi, dan Mutabaah Yaumiyah. Tanpa akun, tanpa iklan, tanpa pelacak: semua catatan pengguna hanya tersimpan di perangkatnya sendiri.
 
 ## Fitur
 
@@ -15,6 +21,7 @@ PWA Al-Qur'an digital dengan indeks 114 surah, teks Arab, transliterasi, terjema
 - Katalog Asmaul Husna berisi 99 nama dalam tulisan Arab, transliterasi, dan arti, dengan pencarian.
 - Al-Ma’tsurat Sugra dan Kubra untuk dzikir pagi dan petang, dengan pilihan kombinasi tampilan Arab, latin, terjemahan Indonesia, dan Inggris serta penghitung bacaan yang tersimpan di perangkat.
 - Bisa dipasang di layar utama (PWA) dan dibuka offline untuk bacaan yang sudah pernah dimuat.
+- **Mutabaah Yaumiyah** (catatan amalan harian) untuk santri, asatidz, atau umum: shalat fardhu tepat waktu dan berjamaah, rawatib, tahajud, witir, dhuha, tilawah dan murajaah (halaman), dzikir pagi/petang, shaum sunnah, infak, adab di rumah, belajar, dan olahraga, ditambah amalan sendiri dengan target masing-masing. Ada paraf harian oleh orang tua/wali (opsional), muhasabah pekanan, rekap pekan/30 hari/tanggal bebas, lembar A4 untuk dicetak atau disimpan sebagai PDF, dan ringkasan yang bisa dikirim ke musyrif lewat WhatsApp. Isian tilawah dan dzikir bisa diambil dari bacaan dan Al-Ma’tsurat di aplikasi.
 
 ## Menjalankan
 
@@ -65,3 +72,7 @@ Daftar lengkap sumber, cara penyimpanan, dan status lisensinya ada di [src/data-
 Data surah, juz, dan tafsir yang sudah pernah dibuka langsung diambil dari penyimpanan perangkat (lebih cepat dan hemat kuota), lalu diperbarui di latar belakang. Halaman aplikasi selalu diambil dari internet terlebih dahulu sehingga pembaruan langsung sampai ke pengguna; salinan tersimpan hanya dipakai saat offline. Data yang sudah berhasil dibuka disimpan oleh service worker untuk akses offline. Ketersediaan offline bergantung pada cache browser dan izin distribusi dari penyedia data. Warna tajwid saat ini merupakan heuristik karakter dasar untuk pembelajaran dan tidak menggantikan pemeriksaan guru.
 
 Jadwal shalat dihitung di perangkat dari lokasi GPS yang disetujui pengguna; lokasi dideteksi otomatis setiap halaman utama dibuka dan diperbarui bila perangkat berpindah sekitar 1 km atau lebih. Tombol “Hapus lokasi” menghentikan deteksi otomatis sampai pengguna menekan “Perbarui lokasi”. Koordinat disimpan di penyimpanan lokal browser. Koordinat baru dikirim ke OpenStreetMap Nominatim jika pengguna menekan tombol “Cari nama daerah”; nama wilayah yang diterima ikut disimpan lokal. Pengingat menggunakan notifikasi lokal dan hanya aktif selama halaman/aplikasi terbuka; pengingat tidak dijadwalkan ketika aplikasi ditutup.
+
+## Hak cipta
+
+© 2026 Muhamad Ruslanudin · alsyamsDev Production. Dibuat untuk Pesantren Peradaban. Teks Al-Qur'an, terjemahan, tafsir, audio, dan huruf milik masing-masing sumber yang tercantum di atas, dengan lisensinya sendiri.

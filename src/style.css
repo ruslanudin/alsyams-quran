@@ -1508,7 +1508,207 @@ html:has(.reader-page:not(.mushaf-mode)) { scroll-padding-top: 76px; }
   .index-layout[data-view='catalog'] > .index-intro,
   .index-layout[data-view='catalog'] > .prayer-times,
   .index-layout[data-view='catalog'] > .quick-access,
-  .index-layout[data-view='catalog'] > .progress-card { display: none; }
+  .index-layout[data-view='catalog'] > .progress-card,
+  .index-layout[data-view='catalog'] > .mutabaah-home { display: none; }
   .index-layout[data-view='catalog'] { padding-top: 20px; }
   .index-layout[data-view='home'] > .progress-card { margin-bottom: 12px; }
+}
+
+/* ---------- Mutabaah Yaumiyah ---------- */
+.mutabaah-home { display: flex; align-items: center; gap: 14px; margin: -18px 0 34px; padding: 14px 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink); transition: border-color .18s ease, background .18s ease; }
+.mutabaah-home:hover { border-color: var(--green); background: var(--green-soft); }
+.mutabaah-home > span:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.mutabaah-home strong { font-size: 14px; font-weight: 600; }
+.mutabaah-home > .icon { width: 18px; height: 18px; color: var(--muted); }
+.mutabaah-home-ring { flex: none; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; background: conic-gradient(var(--green) calc(var(--p) * 1%), var(--green-soft) 0); color: var(--green); }
+.mutabaah-home-ring b, .mutabaah-home-ring .icon { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--surface); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.mutabaah-home-ring .icon { padding: 8px; }
+.mutabaah-root { margin-top: 18px; }
+.mutabaah-small { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+.mutabaah-small .icon { flex: none; width: 14px; height: 14px; }
+.mutabaah-views { margin-bottom: 18px; }
+.mutabaah-views .almatsurat-choice .icon { width: 15px; height: 15px; }
+
+.mutabaah-welcome { max-width: 640px; padding: 24px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+.mutabaah-hadith { margin: 0; color: var(--green); font: 30px/1.8 'Amiri Quran', serif; text-align: center; }
+.mutabaah-hadith-id { margin: 4px 0 16px; color: var(--muted); font-size: 13px; line-height: 1.6; text-align: center; }
+.mutabaah-lead { margin: 0 0 12px; font-size: 14px; line-height: 1.6; }
+.mutabaah-roles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+
+.mutabaah-daybar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.mutabaah-daybar .icon-button { display: grid; place-items: center; }
+.mutabaah-daybar .icon-button:disabled { opacity: .35; cursor: default; }
+.mutabaah-daybar .icon { width: 18px; height: 18px; }
+.mutabaah-daytitle { text-align: center; }
+.mutabaah-daytitle strong, .mutabaah-daytitle small { display: block; }
+.mutabaah-daytitle strong { font: 700 17px var(--serif); text-transform: capitalize; }
+.mutabaah-daytitle small { margin-top: 2px; color: var(--muted); font-size: 12.5px; }
+.mutabaah-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-bottom: 14px; }
+.mutabaah-day { display: grid; justify-items: center; gap: 4px; padding: 6px 0 8px; border: 1px solid transparent; border-radius: 12px; background: transparent; color: var(--muted); cursor: pointer; }
+.mutabaah-day small { font-size: 11px; font-weight: 600; }
+.mutabaah-day.selected { border-color: var(--green); background: var(--green-soft); color: var(--green); }
+.mutabaah-day:disabled { opacity: .4; cursor: default; }
+.mutabaah-ring { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: conic-gradient(var(--green) calc(var(--p) * 1%), var(--line) 0); }
+.mutabaah-ring b { width: 29px; height: 29px; display: grid; place-items: center; border-radius: 50%; background: var(--surface); color: var(--ink); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.mutabaah-day.selected .mutabaah-ring b { background: var(--green-soft); }
+.mutabaah-progress { top: 63px; }
+.mutabaah-progress .text-button { padding: 0; border: 0; background: none; color: var(--green); font-size: 12px; font-weight: 700; cursor: pointer; }
+
+.mutabaah-group { margin: 18px 0 0; }
+.mutabaah-group h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; color: var(--green); font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+.mutabaah-group h3 span { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--green-soft); font-size: 11px; letter-spacing: 0; }
+.mutabaah-group ul { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
+.mutabaah-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 62px; padding: 10px 14px; border-top: 1px solid var(--line); }
+.mutabaah-row:first-child { border-top: 0; }
+.mutabaah-label { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.mutabaah-label strong { font-size: 14px; font-weight: 600; line-height: 1.35; }
+.mutabaah-label small { color: var(--muted); font-size: 12px; }
+.mutabaah-row.done .mutabaah-label strong { color: var(--green); }
+.mutabaah-hint { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; padding: 4px 9px; border: 1px dashed var(--green); border-radius: 999px; background: transparent; color: var(--green); font-size: 11.5px; font-weight: 600; cursor: pointer; }
+.mutabaah-hint .icon { width: 13px; height: 13px; }
+.mutabaah-check { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 2px solid var(--line); border-radius: 12px; background: transparent; color: transparent; cursor: pointer; transition: background .15s ease, border-color .15s ease, color .15s ease; }
+.mutabaah-check .icon { width: 22px; height: 22px; stroke-width: 3; }
+.mutabaah-check:hover { border-color: var(--green); }
+.mutabaah-check.on { border-color: var(--green); background: var(--green); color: #fff; }
+:root[data-theme='dark'] .mutabaah-check.on { color: var(--paper); }
+.mutabaah-stepper { flex: none; display: flex; align-items: center; gap: 4px; }
+.mutabaah-stepper button { width: 36px; height: 40px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--ink); cursor: pointer; }
+.mutabaah-stepper button:disabled { opacity: .35; cursor: default; }
+.mutabaah-stepper button .icon { width: 16px; height: 16px; }
+.mutabaah-stepper input { width: 52px; height: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); font-size: 16px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
+.mutabaah-stepper input::-webkit-outer-spin-button, .mutabaah-stepper input::-webkit-inner-spin-button { margin: 0; -webkit-appearance: none; }
+.mutabaah-stepper.reached input { border-color: var(--green); color: var(--green); }
+.mutabaah-unit { width: 50px; color: var(--muted); font-size: 11.5px; }
+
+.mutabaah-paraf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 18px 0 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.mutabaah-paraf > div:first-child { flex: 1 1 260px; min-width: 0; }
+.mutabaah-paraf strong, .mutabaah-paraf small { display: block; }
+.mutabaah-paraf strong { font-size: 14px; }
+.mutabaah-paraf small { margin-top: 4px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.mutabaah-paraf small em { color: var(--red); font-style: normal; font-weight: 700; }
+.mutabaah-paraf-form { display: flex; gap: 8px; flex: 1 1 260px; }
+.mutabaah-paraf-form input { flex: 1; min-width: 0; height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); }
+.mutabaah-paraf .primary-button { display: inline-flex; align-items: center; gap: 6px; border: 0; cursor: pointer; font-weight: 700; }
+.mutabaah-paraf .primary-button .icon { width: 16px; height: 16px; }
+.mutabaah-paraf.done { flex-wrap: nowrap; border-color: var(--green); }
+.mutabaah-paraf.done > div { flex: 1; }
+.mutabaah-paraf-mark { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--green); color: #fff; }
+.mutabaah-paraf-mark .icon { width: 18px; height: 18px; stroke-width: 3; }
+.mutabaah-paraf .text-button { padding: 6px 4px; border: 0; background: none; color: var(--muted); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+
+.mutabaah-notes { margin: 18px 0 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.mutabaah-notes summary { display: flex; align-items: center; gap: 10px; padding: 14px 16px; cursor: pointer; list-style: none; }
+.mutabaah-notes summary::-webkit-details-marker { display: none; }
+.mutabaah-notes summary > .icon { flex: none; width: 18px; height: 18px; color: var(--green); }
+.mutabaah-notes summary > .icon-chevronDown { margin-left: auto; color: var(--muted); transition: transform .2s ease; }
+.mutabaah-notes[open] summary > .icon-chevronDown { transform: rotate(180deg); }
+.mutabaah-notes summary span { display: flex; flex-direction: column; gap: 2px; }
+.mutabaah-notes summary strong { font-size: 14px; }
+.mutabaah-notes summary small { color: var(--muted); font-size: 12px; }
+.mutabaah-notes .mutabaah-field { margin: 0 16px 14px; }
+.mutabaah-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.mutabaah-field > span { color: var(--muted); font-size: 12px; font-weight: 600; }
+.mutabaah-field input, .mutabaah-field textarea, .mutabaah-field select { width: 100%; min-height: 42px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; }
+.mutabaah-field textarea { resize: vertical; line-height: 1.5; }
+
+.mutabaah-range { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.mutabaah-dates { display: flex; gap: 10px; }
+.mutabaah-dates label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; }
+.mutabaah-dates input { height: 38px; padding: 0 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
+.mutabaah-period { margin: 12px 0; color: var(--muted); font-size: 13px; }
+.mutabaah-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.mutabaah-stat { padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.mutabaah-stat strong { display: block; color: var(--green); font: 700 24px var(--serif); font-variant-numeric: tabular-nums; }
+.mutabaah-stat span { color: var(--muted); font-size: 12px; }
+.mutabaah-bars { display: flex; align-items: flex-end; gap: 4px; height: 120px; margin: 16px 0; padding: 12px 12px 6px; overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.mutabaah-bar { flex: 1 0 14px; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; }
+.mutabaah-bar span { flex: 1; width: 100%; max-width: 26px; display: flex; align-items: flex-end; border-radius: 6px; background: var(--green-soft); overflow: hidden; }
+.mutabaah-bar i { width: 100%; border-radius: 6px; background: linear-gradient(180deg, var(--gold), var(--green)); }
+.mutabaah-bar small { color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.mutabaah-bar.future span { background: repeating-linear-gradient(45deg, transparent 0 4px, var(--line) 4px 5px); }
+.mutabaah-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.mutabaah-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.mutabaah-table th, .mutabaah-table td { padding: 10px 12px; border-top: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.mutabaah-table thead th { border-top: 0; color: var(--muted); font-size: 11.5px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; }
+.mutabaah-table tbody th { font-weight: 600; white-space: normal; }
+.mutabaah-table td { font-variant-numeric: tabular-nums; }
+.mutabaah-meter { display: inline-block; width: 46px; height: 6px; margin-right: 8px; border-radius: 6px; background: linear-gradient(90deg, var(--green) calc(var(--p) * 1%), var(--green-soft) 0); vertical-align: middle; }
+.mutabaah-actions { margin-top: 16px; }
+
+.mutabaah-settings { margin: 0 0 22px; }
+.mutabaah-settings h3 { margin: 0 0 10px; font: 700 16px var(--serif); }
+.mutabaah-settings h4 { margin: 14px 0 6px; color: var(--green); font-size: 12px; letter-spacing: .8px; text-transform: uppercase; }
+.mutabaah-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.mutabaah-toggle { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.45; cursor: pointer; }
+.mutabaah-toggle input { flex: none; width: 18px; height: 18px; margin-top: 1px; accent-color: var(--green); }
+.mutabaah-toggle small { display: block; color: var(--muted); font-size: 12px; }
+.mutabaah-settings > .mutabaah-field { margin-top: 12px; max-width: 320px; }
+.mutabaah-setting-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.mutabaah-setting-item { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; border-top: 1px solid var(--line); }
+.mutabaah-setting-item:first-child { border-top: 0; }
+.mutabaah-setting-item .mutabaah-toggle { flex: 1; min-width: 0; align-items: center; }
+.mutabaah-setting-item .icon-button { flex: none; display: grid; place-items: center; color: var(--red); }
+.mutabaah-setting-item .icon-button .icon { width: 16px; height: 16px; }
+.mutabaah-target { display: flex; align-items: center; gap: 6px; }
+.mutabaah-target input { width: 62px; height: 36px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); text-align: center; font: inherit; font-weight: 700; }
+.mutabaah-target input:disabled { opacity: .45; }
+.mutabaah-target small { width: 48px; color: var(--muted); font-size: 11.5px; }
+.mutabaah-add { margin-top: 12px; padding: 14px; border: 1px dashed var(--line); border-radius: 14px; display: grid; gap: 10px; }
+.mutabaah-add h4 { margin: 0; }
+.mutabaah-add-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.mutabaah-add .primary-button { justify-self: start; display: inline-flex; align-items: center; gap: 6px; border: 0; cursor: pointer; font-weight: 700; }
+.mutabaah-add .primary-button .icon { width: 16px; height: 16px; }
+.mutabaah-settings .text-button.danger { padding: 8px 0; border: 0; background: none; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+
+@media (max-width: 680px) {
+  .mutabaah-home { margin: 0 0 12px; padding: 12px 14px; border-radius: 16px; }
+  .mutabaah-welcome { padding: 18px 16px; }
+  .mutabaah-hadith { font-size: 24px; }
+  .mutabaah-roles { grid-template-columns: 1fr; }
+  .mutabaah-views .almatsurat-control-group { width: 100%; }
+  .mutabaah-views .almatsurat-choice { flex: 1; padding: 6px 8px; }
+  .mutabaah-week { gap: 2px; }
+  .mutabaah-row { padding: 10px 12px; }
+  .mutabaah-unit { width: auto; min-width: 0; }
+  .mutabaah-stepper { flex-wrap: wrap; justify-content: flex-end; max-width: 148px; }
+  .mutabaah-stepper .mutabaah-unit { width: 100%; text-align: right; }
+  .mutabaah-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mutabaah-fields, .mutabaah-add-row { grid-template-columns: 1fr; }
+  .mutabaah-range .almatsurat-control-group { flex-wrap: wrap; border-radius: 18px; }
+  .mutabaah-dates { flex-wrap: wrap; }
+  .mutabaah-paraf-form { flex-basis: 100%; }
+}
+
+/* Lembar cetak (Cetak / simpan PDF): hanya lembar mutabaah yang tercetak, A4 lanskap. */
+.mutabaah-print { display: none; }
+@media print {
+  @page { size: A4 landscape; margin: 9mm; }
+  html.printing-mutabaah, html.printing-mutabaah body { background: #fff !important; }
+  html.printing-mutabaah body > *:not(#mutabaah-print) { display: none !important; }
+  html.printing-mutabaah .mutabaah-print { display: block; color: #111; font: 9pt/1.3 'DM Sans', sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .mutabaah-print header { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 6px; border-bottom: 2px solid #245c49; }
+  .mutabaah-print header strong { display: block; color: #245c49; font: 800 13pt 'Manrope', sans-serif; }
+  .mutabaah-print header small { color: #555; }
+  .mutabaah-print .quote { max-width: 46%; text-align: right; }
+  .mutabaah-print .quote p { margin: 0; color: #245c49; font: 15pt/1.5 'Amiri Quran', serif; }
+  .mutabaah-print .quote small { font-size: 7.5pt; }
+  .mutabaah-print h1 { margin: 6px 0 4px; font: 800 12pt 'Manrope', sans-serif; text-align: center; letter-spacing: .6px; }
+  .mutabaah-print .ids { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 18px; margin: 0 0 6px; }
+  .mutabaah-print table { width: 100%; border-collapse: collapse; table-layout: auto; }
+  .mutabaah-print th, .mutabaah-print td { padding: 2px 3px; border: .6pt solid #777; text-align: center; font-variant-numeric: tabular-nums; }
+  .mutabaah-print thead th { background: #e8f0e9; font-weight: 700; }
+  .mutabaah-print th.d { font-weight: 500; font-size: 7.5pt; }
+  .mutabaah-print .fri { background: #f6eedb !important; }
+  .mutabaah-print .k { text-align: left; white-space: nowrap; }
+  .mutabaah-print .k small { color: #666; font-size: 7pt; }
+  .mutabaah-print tr.g td { background: #245c49; color: #fff; font-weight: 700; text-align: left; font-size: 8pt; }
+  .mutabaah-print tr.paraf td, .mutabaah-print tr.pct td { background: #f3f5f1; font-weight: 700; }
+  .mutabaah-print .sum { font-weight: 700; }
+  .mutabaah-print table.notes { margin-top: 6px; }
+  .mutabaah-print table.notes td { height: 22px; text-align: left; vertical-align: top; }
+  .mutabaah-print .signs { display: flex; justify-content: space-around; margin-top: 10px; text-align: center; }
+  .mutabaah-print .signs div { display: flex; flex-direction: column; align-items: center; min-width: 160px; }
+  .mutabaah-print .signs i { height: 34px; }
+  .mutabaah-print footer { margin-top: 6px; color: #666; font-size: 7pt; text-align: right; }
+  .mutabaah-print tr { break-inside: avoid; }
 }

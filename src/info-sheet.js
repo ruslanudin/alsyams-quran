@@ -88,6 +88,7 @@ function privacyMarkup() {
       <li>Penanda bacaan terakhir, posisi baca, dan progres tilawah.</li>
       <li>Ayat tersimpan, koleksi, dan catatan.</li>
       <li>Hafalan Asmaul Husna dan Arba’in, serta hitungan dan riwayat Al-Ma’tsurat.</li>
+      <li>Catatan mutabaah yaumiyah: isian amalan harian, paraf, muhasabah pekanan, dan identitas untuk lembar cetak.</li>
       <li>Lokasi untuk jadwal shalat (koordinat dan nama daerah) serta status pengingat.</li>
       <li>Salinan data Al-Qur’an, tafsir, indeks pencarian, dan audio yang diunduh, agar bisa dibuka offline.</li>
     </ul>
