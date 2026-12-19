@@ -58,7 +58,10 @@ test.describe('Mutabaah Yaumiyah', () => {
     await expect(card).toContainText('Mutabaah hari ini belum diisi');
     await expect.poll(() => page.evaluate(() => window.__badge.at(-1))).toBe('set');
 
-    await card.click();
+    // Dibuka lewat alamat kartu, bukan klik: klik memicu transisi tampilan antarhalaman, dan Chromium
+    // melempar galat "Transition was aborted" bila halaman berikutnya dibuka sebelum transisinya selesai.
+    await expect(card).toHaveAttribute('href', '/?kategori=mutabaah');
+    await openApp(page, '/?kategori=mutabaah');
     const section = page.locator('#mutabaah-catalog');
     await section.locator('[data-mt-toggle="olahraga"]').click();
     await expect.poll(() => page.evaluate(() => window.__badge.at(-1))).toBe('clear');
