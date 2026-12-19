@@ -72,7 +72,7 @@ function withKidsAudio(audio, surahNumber, ayahNumber) {
   return { ...(audio ?? {}), [KIDS_RECITER_ID]: kidsAudioUrl(surahNumber, ayahNumber) };
 }
 
-const APP_VERSION = '1.4';
+const APP_VERSION = '1.4.1';
 const app = document.querySelector('#app');
 const ALMATSURAT_DISPLAY_FIELDS = ['arabic', 'latin', 'meaning', 'english'];
 const ALMATSURAT_DISPLAY_LABELS = { arabic: 'Arab', latin: 'Latin', meaning: 'Indonesia', english: 'Inggris' };
@@ -289,7 +289,24 @@ async function fetchAndCacheJson(request) {
 
 // Teks Al-Qur'an, terjemahan, dan tafsir tidak berubah, jadi data yang sudah tersimpan langsung dipakai
 // (cepat dan hemat kuota), lalu diperbarui di latar belakang hanya bila jawaban baru lolos pemeriksaan.
+// Data yang sudah diminta lebih awal (lihat prefetchJson) dipakai oleh permintaan pertama dengan alamat sama.
+const prefetchedJson = new Map();
+
+// Mengambil data lebih awal, berbarengan dengan data lain, agar halaman tidak menunggu satu per satu.
+function prefetchJson(url) {
+  if (prefetchedJson.has(url)) return;
+  const promise = getJson(url);
+  prefetchedJson.set(url, promise);
+  // Gagal: dilupakan, sehingga pemakainya nanti mencoba lagi sendiri.
+  promise.catch(() => { if (prefetchedJson.get(url) === promise) prefetchedJson.delete(url); });
+}
+
 async function getJson(url) {
+  const early = prefetchedJson.get(url);
+  if (early) {
+    prefetchedJson.delete(url);
+    return early;
+  }
   const request = new Request(url);
   if ('caches' in window) {
     const cached = await caches.match(request).catch(() => null);
@@ -354,10 +371,27 @@ function applyScript() {
 // Teks bawaan (EQuran.id) adalah Rasm Usmani Indonesia (Kemenag).
 const madinahText = new Map();
 
-async function loadMadinahText({ chapter, juz }) {
-  const url = chapter
+function madinahTextUrl({ chapter, juz }) {
+  return chapter
     ? `${API_QURAN_CDN}/verses/by_chapter/${chapter}?fields=text_qpc_hafs&per_page=300`
     : `${API_QURAN_CDN}/verses/by_juz/${juz}?fields=text_qpc_hafs&per_page=1000`;
+}
+
+function tajweedDataUrl({ chapter, juz }) {
+  return chapter
+    ? `${API_QURAN_CDN}/verses/by_chapter/${chapter}?fields=text_uthmani_tajweed&per_page=300`
+    : `${API_QURAN_CDN}/verses/by_juz/${juz}?fields=text_uthmani_tajweed&per_page=1000`;
+}
+
+// Teks tajwid dan teks Madinah hanya bergantung pada nomor surah/juz, jadi diminta bersamaan dengan
+// teks dan terjemahan, bukan setelahnya. firstKey: ayat pertama, untuk melewati yang sudah termuat.
+function prefetchScriptData(source, firstKey) {
+  if (preferences.tajwid && !tajweedSource.has(firstKey)) prefetchJson(tajweedDataUrl(source));
+  if (preferences.script === 'madinah' && !madinahText.has(firstKey)) prefetchJson(madinahTextUrl(source));
+}
+
+async function loadMadinahText({ chapter, juz }) {
+  const url = madinahTextUrl({ chapter, juz });
   const result = await getJson(url);
   for (const verse of result.verses ?? []) {
     // Teks ini diakhiri nomor ayat; nomor ayat digambar sendiri oleh aplikasi.
@@ -442,10 +476,10 @@ async function ensureTajweedData() {
   let url = '';
   let probeKey = '';
   if (currentSurah) {
-    url = `${API_QURAN_CDN}/verses/by_chapter/${currentSurah.nomor}?fields=text_uthmani_tajweed&per_page=300`;
+    url = tajweedDataUrl({ chapter: currentSurah.nomor });
     probeKey = `${currentSurah.nomor}:${currentSurah.ayat.length}`;
   } else if (currentJuzData) {
-    url = `${API_QURAN_CDN}/verses/by_juz/${currentJuzData.number}?fields=text_uthmani_tajweed&per_page=1000`;
+    url = tajweedDataUrl({ juz: currentJuzData.number });
     const lastAyah = currentJuzData.arabic.at(-1);
     probeKey = `${lastAyah.surah.number}:${lastAyah.numberInSurah}`;
   }
@@ -1845,10 +1879,11 @@ async function renderReader(number) {
   app.innerHTML = shell(readerSkeleton('Membuka surah...'));
   bindShell();
   try {
-    const [indonesian, english] = await Promise.all([
-      getJson(`${API_ID}/surat/${number}`),
-      getJson(`${API_EN}/surah/${number}/en.pickthall`).catch(() => null),
-    ]);
+    prefetchScriptData({ chapter: number }, `${number}:1`);
+    const englishRequest = getJson(`${API_EN}/surah/${number}/en.pickthall`).catch(() => null);
+    const indonesian = await getJson(`${API_ID}/surat/${number}`);
+    // Terjemahan Inggris (server lain) hanya ditunggu bila ditampilkan; bila tidak, disusulkan.
+    const english = preferences.english ? await englishRequest : null;
     const previousSurahNumber = currentSurah?.nomor;
     const isNewSurah = previousSurahNumber !== indonesian.data.nomor;
     if (isNewSurah) {
@@ -1877,6 +1912,14 @@ async function renderReader(number) {
       };
     }
     currentEnglishAyahs = english?.data?.ayahs ?? [];
+    if (!preferences.english) {
+      englishRequest.then((late) => {
+        if (currentSurah?.nomor !== Number(number) || !late?.data?.ayahs) return;
+        currentEnglishAyahs = late.data.ayahs;
+        // Bila terjemahan Inggris dinyalakan sebelum datanya tiba, tampilan diperbarui.
+        if (preferences.english) refreshView();
+      });
+    }
     const last = readJson('nurquran-last-read', {});
     const targetAyah = requestedAyah >= 1 && requestedAyah <= currentSurah.ayat.length ? requestedAyah : 0;
     requestedAyah = 0;
@@ -1930,6 +1973,7 @@ async function renderJuz(number) {
   app.innerHTML = shell(readerSkeleton('Membuka juz...'));
   bindShell();
   try {
+    prefetchScriptData({ juz: number }, JUZ_INFO[number - 1]?.[0] ?? '');
     const [arabic, indonesian, english] = await Promise.all([
       getJson(`${API_EN}/juz/${number}/quran-uthmani`),
       getJson(`${API_EN}/juz/${number}/id.indonesian`),

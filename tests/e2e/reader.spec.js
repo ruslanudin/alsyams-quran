@@ -17,6 +17,13 @@ test.describe('Pembaca surah', () => {
     }
   });
 
+  test('surah tetap terbuka walau server terjemahan Inggris tidak menjawab', async ({ page }) => {
+    // Terjemahan Inggris mati secara bawaan: halaman tidak boleh menunggu servernya.
+    await page.route(/en\.pickthall/, () => {});
+    await openApp(page, '/?nomor=112');
+    await expect(page.locator('article.verse')).toHaveCount(4, { timeout: 5000 });
+  });
+
   test('penanda bacaan hanya berubah lewat tombol, dan bisa dibatalkan', async ({ page }) => {
     await openApp(page, '/?nomor=112');
     await expect(page.locator('article.verse')).toHaveCount(4);
