@@ -8,16 +8,17 @@ const SAMPLE = {
 
 test.describe('Sumber, status data, dan privasi', () => {
   test('halaman sumber menampilkan status data, lalu pindah ke kebijakan privasi', async ({ page }) => {
-    // Buka satu surah dulu agar ada data tersimpan untuk dihitung.
+    // Buka satu surah agar ada data tersimpan untuk dihitung, lalu buka halaman sumber dari halaman itu juga.
+    // Jangan pindah ke beranda dulu: WebKit di Playwright mengosongkan Cache Storage saat halaman berganti,
+    // dan surah "Ayat hari ini" di beranda berganti setiap hari sehingga tidak selalu ada di rekaman HAR.
     await openApp(page, '/?nomor=112');
     await expect(page.locator('article.verse')).toHaveCount(4);
-    await openApp(page);
     await page.locator('#settings-button').click();
     await page.locator('#settings-dialog [data-info-open="sources"]').click();
     const sheet = page.locator('#info-sheet');
     await expect(sheet).toBeVisible();
     await expect(sheet.locator('#info-sheet-title')).toHaveText('Sumber & data');
-    // Al-Ikhlas, ditambah surah "Ayat hari ini" dari beranda.
+    // Al-Ikhlas.
     await expect(sheet.locator('.info-list')).toContainText(/Surah tersimpan untuk offline\s*[1-9]\d* dari 114/);
     await expect(sheet.locator('.info-sources li').first()).toContainText('EQuran.id');
     await expect(sheet.locator('.info-chip.pending').first()).toBeVisible();
