@@ -30,7 +30,7 @@ import {
   almatsuratDayFor, almatsuratPeriodAt, almatsuratStreakFrom, dailyIndex, defaultAlmatsuratBoundaries,
   arbainMatcher, asmaMatcher, localDayString, setAlmatsuratHistory, shiftDay, weeklyIndex,
 } from './daily.js';
-import { loadState as loadMutabaah, dayScore as mutabaahDayScore } from './mutabaah.js';
+import { loadState as loadMutabaah, dayScore as mutabaahDayScore, needsReminder as mutabaahNeedsReminder } from './mutabaah.js';
 
 const API_ID = 'https://equran.id/api/v2';
 const API_EN = 'https://api.alquran.cloud/v1';
@@ -73,7 +73,7 @@ function withKidsAudio(audio, surahNumber, ayahNumber) {
   return { ...(audio ?? {}), [KIDS_RECITER_ID]: kidsAudioUrl(surahNumber, ayahNumber) };
 }
 
-const APP_VERSION = '1.2';
+const APP_VERSION = '1.3';
 const app = document.querySelector('#app');
 const ALMATSURAT_DISPLAY_FIELDS = ['arabic', 'latin', 'meaning', 'english'];
 const ALMATSURAT_DISPLAY_LABELS = { arabic: 'Arab', latin: 'Latin', meaning: 'Indonesia', english: 'Inggris' };
@@ -1082,7 +1082,7 @@ function openMutabaah() {
   const root = document.querySelector('#mutabaah-root');
   if (!root) return;
   mutabaahModule ??= import('./mutabaah-view.js');
-  mutabaahModule.then((module) => module.mountMutabaah(root, { showToast })).catch(() => {
+  mutabaahModule.then((module) => module.mountMutabaah(root, { showToast, onChange: refreshMutabaahReminder })).catch(() => {
     mutabaahModule = null;
     root.innerHTML = '<p class="mutabaah-small">Mutabaah belum dapat dibuka. Periksa koneksi, lalu coba lagi.</p>';
   });
@@ -1090,13 +1090,37 @@ function openMutabaah() {
 
 function mutabaahHomeMarkup() {
   const state = loadMutabaah();
-  const score = state.role ? mutabaahDayScore(state, localDayString(new Date())) : null;
-  const text = !score ? 'Catat shalat, tilawah, dan dzikir harian' : score.filled ? `${score.done} dari ${score.total} amalan mencapai target` : 'Belum diisi hari ini';
+  const today = localDayString(new Date());
+  const score = state.role ? mutabaahDayScore(state, today) : null;
+  // Pengingat: sudah memakai mutabaah, tapi hari ini belum ada isian.
+  if (mutabaahNeedsReminder(state, today)) {
+    return `<a class="mutabaah-home is-reminder" href="/?kategori=mutabaah">
+      <span class="mutabaah-home-ring">${icon('bell')}</span>
+      <span><span class="eyebrow">PENGINGAT MUTABAAH</span><strong>Mutabaah hari ini belum diisi</strong><small>Catat amalan sebelum tidur, walaupun sedikit</small></span>
+      <span class="mutabaah-home-cta">Isi sekarang${icon('chevronRight')}</span>
+    </a>`;
+  }
+  const text = !score ? 'Catat shalat, tilawah, dan dzikir harian' : `${score.done} dari ${score.total} amalan mencapai target`;
   return `<a class="mutabaah-home" href="/?kategori=mutabaah" style="--p:${score?.percent ?? 0}">
     <span class="mutabaah-home-ring">${score ? `<b>${score.percent}%</b>` : icon('checklist')}</span>
     <span><span class="eyebrow">MUTABAAH YAUMIYAH</span><strong>${text}</strong></span>
     ${icon('chevronRight')}
   </a>`;
+}
+
+// Tanda di ikon aplikasi (Badging API) untuk aplikasi yang dipasang: muncul bila mutabaah hari ini belum
+// diisi, hilang setelah diisi. Hanya diperbarui saat aplikasi terbuka (tanpa server dan tanpa push).
+function syncMutabaahBadge() {
+  if (!('setAppBadge' in navigator)) return;
+  let show = false;
+  try { show = mutabaahNeedsReminder(loadMutabaah(), localDayString(new Date())); } catch { /* anggap tidak perlu */ }
+  (show ? navigator.setAppBadge() : navigator.clearAppBadge()).catch(() => {});
+}
+
+function refreshMutabaahReminder() {
+  syncMutabaahBadge();
+  const card = document.querySelector('.mutabaah-home');
+  if (card) card.outerHTML = mutabaahHomeMarkup();
 }
 
 async function loadSurahList() {
@@ -5300,14 +5324,64 @@ async function handleInstallClick() {
   openDialog(dialog);
 }
 
+/* Ajakan pasang di HP: kartu kecil di bawah beranda bila aplikasi belum dipasang. Bisa ditutup
+   ("Nanti"), lalu tidak muncul lagi selama 7 hari. Tidak tampil di aplikasi yang sudah terpasang. */
+const INSTALL_LATER_KEY = 'nurquran-install-later';
+const INSTALL_LATER_DAYS = 7;
+let installBannerTimer = 0;
+
+function installBannerAllowed() {
+  if (isInstalledApp() || !(isIos || isAndroid || deferredInstallPrompt)) return false;
+  if (!(isIos || isAndroid) && !window.matchMedia('(max-width: 900px)').matches) return false;
+  if (!document.querySelector('.index-layout')) return false;
+  let later = 0;
+  try { later = Number(localStorage.getItem(INSTALL_LATER_KEY)) || 0; } catch { /* anggap belum pernah */ }
+  return Date.now() - later > INSTALL_LATER_DAYS * 86400000;
+}
+
+function hideInstallBanner() {
+  const banner = document.querySelector('#install-banner');
+  if (!banner) return;
+  banner.classList.remove('visible');
+  setTimeout(() => banner.remove(), 300);
+}
+
+function showInstallBanner() {
+  if (document.querySelector('#install-banner') || !installBannerAllowed()) return;
+  const hint = isIos ? 'Tambahkan ke layar utama lewat menu Bagikan' : 'Buka lebih cepat dari layar utama';
+  document.body.insertAdjacentHTML('beforeend', `<aside class="install-banner" id="install-banner" aria-labelledby="install-banner-title">
+    <img src="/icon-192.png" alt="" width="52" height="52">
+    <div><strong id="install-banner-title">Pasang Alsyams Qur'an</strong><span>${hint}. Ringan, bisa offline, tanpa iklan.</span></div>
+    <div class="install-banner-actions"><button type="button" class="install-banner-later" data-install-later>Nanti</button><button type="button" class="install-banner-go" data-install-go>${icon('download')}Pasang</button></div>
+  </aside>`);
+  const banner = document.querySelector('#install-banner');
+  banner.querySelector('[data-install-later]').addEventListener('click', () => {
+    try { localStorage.setItem(INSTALL_LATER_KEY, String(Date.now())); } catch { /* cukup ditutup */ }
+    hideInstallBanner();
+  });
+  banner.querySelector('[data-install-go]').addEventListener('click', () => {
+    hideInstallBanner();
+    handleInstallClick();
+  });
+  requestAnimationFrame(() => requestAnimationFrame(() => banner.classList.add('visible')));
+}
+
+// Muncul beberapa detik setelah beranda terbuka, agar tidak menutupi tampilan pertama.
+function scheduleInstallBanner(delay = 4000) {
+  clearTimeout(installBannerTimer);
+  installBannerTimer = setTimeout(showInstallBanner, delay);
+}
+
 window.addEventListener('beforeinstallprompt', (event) => {
   // Simpan agar jendela pemasangan muncul saat pengguna menekan tombol "Pasang".
   event.preventDefault();
   deferredInstallPrompt = event;
   updateInstallButton();
+  scheduleInstallBanner(2500);
 });
 window.addEventListener('appinstalled', () => {
   deferredInstallPrompt = null;
+  hideInstallBanner();
   updateInstallButton();
   closeDialog(document.querySelector('#install-dialog'));
   showToast('Alsyams Qur\'an terpasang di perangkat ini');
@@ -5663,3 +5737,7 @@ function startApp() {
   }
 }
 startApp();
+syncMutabaahBadge();
+scheduleInstallBanner();
+// Hari berganti atau isian diubah di jendela lain: perbarui pengingat saat aplikasi dibuka lagi.
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshMutabaahReminder(); });

@@ -21,7 +21,8 @@ Isinya: 114 surah dengan teks Arab (Mushaf Standar Indonesia dan Mushaf Madinah)
 - Katalog Asmaul Husna berisi 99 nama dalam tulisan Arab, transliterasi, dan arti, dengan pencarian.
 - Al-Ma’tsurat Sugra dan Kubra untuk dzikir pagi dan petang, dengan pilihan kombinasi tampilan Arab, latin, terjemahan Indonesia, dan Inggris serta penghitung bacaan yang tersimpan di perangkat.
 - Bisa dipasang di layar utama (PWA) dan dibuka offline untuk bacaan yang sudah pernah dimuat.
-- **Mutabaah Yaumiyah** (catatan amalan harian) untuk santri, asatidz, atau umum: shalat fardhu tepat waktu dan berjamaah, rawatib, tahajud, witir, dhuha, tilawah dan murajaah (halaman), dzikir pagi/petang, shaum sunnah, infak, adab di rumah, belajar, dan olahraga, ditambah amalan sendiri dengan target masing-masing. Ada paraf harian oleh orang tua/wali (opsional), muhasabah pekanan, rekap pekan/30 hari/tanggal bebas, lembar A4 untuk dicetak atau disimpan sebagai PDF, dan ringkasan yang bisa dikirim ke musyrif lewat WhatsApp. Isian tilawah dan dzikir bisa diambil dari bacaan dan Al-Ma’tsurat di aplikasi.
+- **Mutabaah Yaumiyah** (catatan amalan harian) untuk santri, asatidz, atau umum: shalat fardhu tepat waktu dan berjamaah, rawatib, tahajud, witir, dhuha, tilawah dan murajaah (halaman), dzikir pagi/petang, shaum sunnah, infak, adab di rumah, belajar, dan olahraga, ditambah amalan sendiri dengan target masing-masing. Ada paraf harian oleh orang tua/wali (opsional), muhasabah pekanan, rekap pekan/30 hari/tanggal bebas, lembar A4 untuk dicetak atau disimpan sebagai PDF, dan ringkasan yang bisa dikirim ke musyrif lewat WhatsApp. Isian tilawah dan dzikir bisa diambil dari bacaan dan Al-Ma’tsurat di aplikasi. Bila hari ini belum diisi, beranda menampilkan kartu pengingat dan ikon aplikasi yang terpasang diberi tanda (bisa dimatikan di Atur).
+- Di HP yang belum memasang aplikasi, muncul ajakan pasang yang bisa ditutup (tidak muncul lagi selama 7 hari).
 
 ## Menjalankan
 

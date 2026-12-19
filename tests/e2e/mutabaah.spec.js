@@ -44,4 +44,47 @@ test.describe('Mutabaah Yaumiyah', () => {
     await expect.poll(() => page.evaluate(() => window.__printed === true)).toBe(true);
     await expect(page.locator('#mutabaah-print table.sheet tbody tr.g')).toHaveCount(5);
   });
+
+  test('pengingat di beranda dan tanda di ikon saat hari ini belum diisi', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__badge = [];
+      navigator.setAppBadge = async () => { window.__badge.push('set'); };
+      navigator.clearAppBadge = async () => { window.__badge.push('clear'); };
+      if (!localStorage.getItem('nurquran-mutabaah')) localStorage.setItem('nurquran-mutabaah', JSON.stringify({ role: 'umum' }));
+    });
+    await openApp(page);
+    const card = page.locator('.mutabaah-home');
+    await expect(card).toHaveClass(/is-reminder/);
+    await expect(card).toContainText('Mutabaah hari ini belum diisi');
+    await expect.poll(() => page.evaluate(() => window.__badge.at(-1))).toBe('set');
+
+    await card.click();
+    const section = page.locator('#mutabaah-catalog');
+    await section.locator('[data-mt-toggle="olahraga"]').click();
+    await expect.poll(() => page.evaluate(() => window.__badge.at(-1))).toBe('clear');
+    await openApp(page);
+    await expect(page.locator('.mutabaah-home')).not.toHaveClass(/is-reminder/);
+  });
+});
+
+test.describe('Ajakan pasang aplikasi', () => {
+  test('muncul di HP, bisa ditutup, lalu tidak muncul lagi', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'Hanya di HP');
+    await page.addInitScript(() => {
+      if (!sessionStorage.getItem('sudah-dihapus')) {
+        sessionStorage.setItem('sudah-dihapus', '1');
+        localStorage.removeItem('nurquran-install-later');
+      }
+    });
+    await openApp(page);
+    const banner = page.locator('#install-banner');
+    await expect(banner).toBeVisible({ timeout: 10_000 });
+    await expect(banner).toContainText('Pasang Alsyams Qur');
+    await banner.locator('[data-install-later]').click();
+    await expect(banner).toHaveCount(0);
+    expect(await page.evaluate(() => Number(localStorage.getItem('nurquran-install-later')) > 0)).toBe(true);
+    await page.reload();
+    await page.waitForTimeout(5000);
+    await expect(page.locator('#install-banner')).toHaveCount(0);
+  });
 });

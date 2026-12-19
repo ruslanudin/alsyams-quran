@@ -11,8 +11,9 @@ const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_VALUE_LENGTH = 1024 * 1024;
 
 // Tidak ikut dicadangkan karena hanya berlaku di perangkat ini:
-// daftar audio yang sudah diunduh (filenya tidak ikut) dan izin pengingat shalat (izin notifikasi per perangkat).
-const DEVICE_ONLY = new Set(['nurquran-audio-offline', 'nurquran-prayer-reminders']);
+// daftar audio yang sudah diunduh (filenya tidak ikut), izin pengingat shalat (izin notifikasi per perangkat),
+// dan kapan ajakan pasang aplikasi terakhir ditutup.
+const DEVICE_ONLY = new Set(['nurquran-audio-offline', 'nurquran-prayer-reminders', 'nurquran-install-later']);
 
 function appKeys(storage) {
   const keys = [];
