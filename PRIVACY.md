@@ -5,7 +5,7 @@ Berlaku sejak 12 Desember 2026. Versi yang sama ada di aplikasi: Pengaturan → 
 ## Ringkasnya
 
 - Tanpa akun, tanpa iklan, tanpa analytics atau pelacak.
-- Penanda, progres, hafalan, catatan, dan pengaturan hanya tersimpan di perangkat pengguna. Pengembang tidak punya server yang menerima data pengguna.
+- Penanda, progres, hafalan, catatan, mutabaah, dan pengaturan hanya tersimpan di perangkat pengguna. Pengembang tidak punya server yang menerima data pengguna.
 - Semua data bisa dicadangkan ke satu file atau dihapus sekaligus di Pengaturan → Data & privasi.
 
 ## Yang disimpan di perangkat
@@ -16,6 +16,7 @@ Disimpan di penyimpanan lokal browser (localStorage dan Cache Storage):
 - Penanda bacaan terakhir, posisi baca, dan progres tilawah.
 - Ayat tersimpan, koleksi, dan catatan.
 - Hafalan Asmaul Husna dan Arba'in, serta hitungan dan riwayat Al-Ma'tsurat.
+- Catatan mutabaah yaumiyah: isian amalan harian, paraf, muhasabah pekanan, dan identitas (nama, kelas, pembimbing, lembaga) yang diisi pengguna untuk lembar cetak. Ringkasan baru keluar dari perangkat bila pengguna sendiri menekan Bagikan atau Cetak.
 - Lokasi untuk jadwal shalat (koordinat dan nama daerah) serta status pengingat.
 - Salinan data Al-Qur'an, tafsir, indeks pencarian, dan audio yang diunduh, agar bisa dibuka offline.
 

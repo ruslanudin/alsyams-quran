@@ -1,6 +1,7 @@
 // Cadangan data pengguna: semua data aplikasi ada di localStorage dengan awalan "nurquran-".
 // Dicadangkan ke satu file JSON, dipulihkan di perangkat lain, atau dihapus seluruhnya.
 // Fungsi di sini menerima storage sebagai parameter agar bisa dites tanpa browser.
+import { MUTABAAH_KEY, mutabaahDataLine } from './mutabaah.js';
 
 export const BACKUP_FORMAT = 'alsyams-quran-backup';
 export const BACKUP_VERSION = 1;
@@ -133,6 +134,10 @@ export function summarizeData(data) {
     const history = parse(data['nurquran-almatsurat-history'], {});
     const days = history && typeof history === 'object' ? Object.keys(history).length : 0;
     if (days) lines.push(`Riwayat Al-Ma'tsurat: ${days} hari`);
+  }
+  if (has(MUTABAAH_KEY)) {
+    const line = mutabaahDataLine(data[MUTABAAH_KEY]);
+    if (line) lines.push(line);
   }
   if (has('nurquran-prayer-location')) {
     const location = parse(data['nurquran-prayer-location'], {});
