@@ -5,6 +5,16 @@ test.describe('Pembaca surah', () => {
     await openApp(page, '/?nomor=112');
     await expect(page.locator('article.verse')).toHaveCount(4);
     await expect(page.locator('article.verse').first().locator('.arabic-text')).toBeVisible();
+    // Teks berwarna tajwid disembunyikan dari pembaca layar; pembaca layar mendapat teks utuh tanpa
+    // karakter penyambung tersembunyi (U+200D).
+    const split = page.locator('article.verse .arabic-text > [aria-hidden="true"]');
+    expect(await split.count()).toBeGreaterThan(0);
+    const spoken = await page.locator('article.verse .arabic-text > .sr-arabic').allTextContents();
+    expect(spoken).toHaveLength(await split.count());
+    for (const text of spoken) {
+      expect(text.length).toBeGreaterThan(5);
+      expect(text).not.toContain('\u200D');
+    }
   });
 
   test('penanda bacaan hanya berubah lewat tombol, dan bisa dibatalkan', async ({ page }) => {
