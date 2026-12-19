@@ -5,12 +5,12 @@ import {
 } from './tajweed.js';
 import { icon, BRAND_MARK } from './icons.js';
 import { validateApiData } from './validate.js';
-import { shareAyahImage, shareTextImage, textImageFits } from './share.js';
+import { shareAyahImage, shareTextImage } from './share.js';
 import {
   backupFileName, clearAppData, collectBackup, dataFromStorage, parseBackup, restoreBackup, summarizeData,
 } from './backup.js';
 import {
-  loadSearchIndex, searchIndexReady, isArabicQuery, normalizeArabic, parseReference, queryTerms, searchVerses, highlightPattern,
+  loadSearchIndex, searchIndexReady, isArabicQuery, parseReference, queryTerms, searchVerses, highlightPattern,
 } from './search.js';
 import { ASMAUL_HUSNA_ARABIC } from './asmaul-husna-arabic.js';
 import { ASMAUL_HUSNA_DATA } from './asmaul-husna-data.js';
@@ -27,8 +27,7 @@ import {
   MUSHAF_FONT, kemenagWords, applyKemenagText, loadMushafLayout, mushafBookMarkup, fitMushafBook, fitBookHeight, scrollBookToPage, stepBook, visiblePages,
 } from './mushaf.js';
 import {
-  almatsuratDayFor, almatsuratPeriodAt, almatsuratStreakFrom, dailyIndex, defaultAlmatsuratBoundaries,
-  arbainMatcher, asmaMatcher, localDayString, setAlmatsuratHistory, shiftDay, weeklyIndex,
+  dailyIndex, asmaMatcher, localDayString,
 } from './daily.js';
 import { loadState as loadMutabaah, dayScore as mutabaahDayScore, needsReminder as mutabaahNeedsReminder } from './mutabaah.js';
 
@@ -73,7 +72,7 @@ function withKidsAudio(audio, surahNumber, ayahNumber) {
   return { ...(audio ?? {}), [KIDS_RECITER_ID]: kidsAudioUrl(surahNumber, ayahNumber) };
 }
 
-const APP_VERSION = '1.3';
+const APP_VERSION = '1.4';
 const app = document.querySelector('#app');
 const ALMATSURAT_DISPLAY_FIELDS = ['arabic', 'latin', 'meaning', 'english'];
 const ALMATSURAT_DISPLAY_LABELS = { arabic: 'Arab', latin: 'Latin', meaning: 'Indonesia', english: 'Inggris' };
@@ -136,8 +135,6 @@ const asmaulHusna = ASMAUL_HUSNA_DATA.map(([latin, arti, arab], index) => ({
   urutan: index + 1, latin, arti, arab, arabWithHarakat: ASMAUL_HUSNA_ARABIC[index],
 }));
 let asmaFilter = 'all'; // saringan daftar: all | belum | hafal
-let arbainFilter = 'all'; // saringan daftar hadis: all | belum | hafal
-const arbainReader = { number: 1, revealed: false }; // hadis yang sedang dibuka di tampilan baca
 const asmaDetail = { number: 1 }; // nama yang sedang dibuka di tampilan detail
 // Tautan "Asma hari ini" (/?kategori=asmaulhusna&asma=7) langsung membuka detail nama itu.
 let requestedAsma = Number(new URLSearchParams(location.search).get('asma'));
@@ -166,25 +163,7 @@ let requestedSurah = Number(new URLSearchParams(location.search).get('nomor'));
 let requestedJuz = Number(new URLSearchParams(location.search).get('juz'));
 // Ayat tujuan (mis. dari hasil pencarian): /?nomor=2&ayat=255
 let requestedAyah = Number(new URLSearchParams(location.search).get('ayat'));
-const initialAlmatsuratParams = new URLSearchParams(location.search);
-let almatsuratVersion = initialAlmatsuratParams.get('versi') === 'kubra' ? 'kubra' : 'sughra';
-// Waktu dzikir dipilih otomatis (Pagi: Subuh–sebelum Ashar, Petang: Ashar–sebelum Subuh) sampai
-// pengguna memilih sendiri atau membuka tautan yang menyebut waktunya.
-let almatsuratBoundaryCache = null; // dipakai almatsuratBoundaries(); dideklarasikan sebelum baris di bawah
-let prayerModule = null; // modul jadwal shalat, terisi oleh loadAlmatsuratData()
-// Data bacaan, terisi oleh loadAlmatsuratData() saat tab Al-Ma'tsurat dibuka.
-let ALMATSURAT_DHIKR = {};
-let ALMATSURAT_ORDER = {};
-let ALMATSURAT_QURAN = {};
-let almatsuratLoaded = false;
-let almatsuratDataPromise = null;
-let almatsuratPeriodChosen = ['pagi', 'petang'].includes(initialAlmatsuratParams.get('waktu'));
-let almatsuratPeriod = almatsuratPeriodChosen ? initialAlmatsuratParams.get('waktu') : autoAlmatsuratPeriod();
-let almatsuratRenderToken = 0;
-// Mode fokus dzikir: satu bacaan per layar.
-const dhikrFocus = { open: false, index: 0, renderedId: null, renderedLoading: false, renderedCard: null, finished: false, advanceTimer: 0, wakeLock: null };
-const almatsuratChapterCache = new Map();
-const almatsuratEnglishChapterCache = new Map();
+let prayerModule = null; // modul jadwal shalat, terisi oleh loadPrayerModule()
 
 const audioPlayer = new Audio();
 audioPlayer.preload = 'none';
@@ -540,7 +519,7 @@ function setTheme() {
 
 systemDark.addEventListener?.('change', () => { if (preferences.theme === 'system') setTheme(); });
 
-const BOTTOM_NAV = [['home', 'home', 'Beranda'], ['surah', 'book', 'Surah'], ['juz', 'layers', 'Juz'], ['almatsurat', 'sunrise', 'Dzikir'], ['asmaulhusna', 'star', 'Asma'], ['arbain', 'note', 'Hadis']];
+const BOTTOM_NAV = [['home', 'home', 'Beranda'], ['surah', 'book', 'Surah'], ['juz', 'layers', 'Juz'], ['almatsurat', 'sunrise', 'Dzikir'], ['asmaulhusna', 'star', 'Asma'], ['arbain', 'note', 'Hadis'], ['mutabaah', 'checklist', 'Mutabaah']];
 
 function shell(content, { player = false, nav = false } = {}) {
   return `<div class="app-shell ${player ? 'has-player' : ''} ${nav ? 'has-nav' : ''}">
@@ -861,6 +840,8 @@ function renderIndex() {
   const hasCatalog = ['surah', 'juz', 'tersimpan', 'asmaulhusna', 'almatsurat', 'arbain', 'mutabaah'].includes(requestedCatalog);
   const activeCatalog = hasCatalog ? requestedCatalog : 'surah';
   const savedTotal = savedCount();
+  // Kartu Mutabaah naik ke bawah jadwal shalat setelah mulai dipakai, agar tidak tenggelam di bawah beranda.
+  const mutabaahPinned = Boolean(loadMutabaah().role);
   // data-view hanya berpengaruh di HP: 'home' menampilkan beranda, 'catalog' menampilkan daftar pilihan.
   app.innerHTML = shell(`<main class="index-layout" data-view="${hasCatalog ? 'catalog' : 'home'}">
     <section class="index-intro"><div class="intro-copy"><span class="eyebrow"><span class="eyebrow-lead">AL-QUR'AN DIGITAL · </span>PESANTREN PERADABAN</span>${greetingMarkup()}<h1>Terangi harimu<br>dengan <em>Al-Qur'an.</em></h1><p>Baca, dengarkan, dan hafalkan Al-Qur'an. Ringan, nyaman, dan tetap bisa dibuka offline.</p>
@@ -868,10 +849,11 @@ function renderIndex() {
       <dl class="intro-stats"><div><dt>114</dt><dd>Surah</dd></div><div><dt>30</dt><dd>Juz</dd></div><div><dt>6.236</dt><dd>Ayat</dd></div></dl>
     </div>${dailyAyahMarkup()}</section>
     ${prayerTimesMarkup()}
+    ${mutabaahPinned ? mutabaahHomeMarkup() : ''}
     <section class="quick-access" aria-label="Akses cepat"><span class="eyebrow">AKSES CEPAT</span><div class="quick-list">${QUICK_ACCESS.map((item) => `<a class="quick-chip" href="${item.href}"><span lang="ar" dir="rtl">${item.arabic}</span><strong>${item.name}</strong></a>`).join('')}</div></section>
     ${asmaTodayMarkup()}
     <section class="progress-card" id="progress-card" aria-label="Progres tilawah">${progressCardMarkup()}</section>
-    ${mutabaahHomeMarkup()}
+    ${mutabaahPinned ? '' : mutabaahHomeMarkup()}
     <nav class="catalog-tabs" aria-label="Pilih daftar bacaan"><div class="catalog-tabs-track">
       <button type="button" class="catalog-tab ${activeCatalog === 'surah' ? 'active' : ''}" data-catalog-tab="surah" aria-pressed="${activeCatalog === 'surah'}">${icon('book')}Daftar surah</button>
       <button type="button" class="catalog-tab ${activeCatalog === 'juz' ? 'active' : ''}" data-catalog-tab="juz" aria-pressed="${activeCatalog === 'juz'}">${icon('layers')}Daftar juz</button>
@@ -910,46 +892,11 @@ function renderIndex() {
     </section>
     <section class="surah-section almatsurat-catalog" id="almatsurat-catalog" ${activeCatalog === 'almatsurat' ? '' : 'hidden'}>
       <div class="section-heading"><div><span class="eyebrow">DZIKIR PAGI & PETANG</span><h2>Al-Ma’tsurat</h2></div></div>
-      <p class="almatsurat-intro">Pilih waktu dan versi bacaan. Ketuk penghitung setiap selesai membaca satu kali.</p>
-      <div class="almatsurat-controls">
-        <div class="almatsurat-control-group" role="group" aria-label="Waktu dzikir">
-          <button type="button" class="almatsurat-choice ${almatsuratPeriod === 'pagi' ? 'active' : ''}" data-almatsurat-period="pagi" aria-pressed="${almatsuratPeriod === 'pagi'}">${icon('sunrise')}Pagi</button>
-          <button type="button" class="almatsurat-choice ${almatsuratPeriod === 'petang' ? 'active' : ''}" data-almatsurat-period="petang" aria-pressed="${almatsuratPeriod === 'petang'}">${icon('sunset')}Petang</button>
-        </div>
-        <div class="almatsurat-control-group" role="group" aria-label="Versi Al-Ma’tsurat">
-          <button type="button" class="almatsurat-choice ${almatsuratVersion === 'sughra' ? 'active' : ''}" data-almatsurat-version="sughra" aria-pressed="${almatsuratVersion === 'sughra'}">Sugra</button>
-          <button type="button" class="almatsurat-choice ${almatsuratVersion === 'kubra' ? 'active' : ''}" data-almatsurat-version="kubra" aria-pressed="${almatsuratVersion === 'kubra'}">Kubra</button>
-        </div>
-        <div class="almatsurat-menu">
-          <button type="button" class="almatsurat-menu-toggle" data-almatsurat-sheet-open aria-haspopup="dialog">${icon('sliders')}Tampilan</button>
-        </div>
-      </div>
-      <p class="almatsurat-note" role="note">Al-Ma’tsurat adalah susunan wirid. Derajat riwayat sebagian bacaan berbeda; catatan sumber ditampilkan pada bacaan terkait.</p>
-      <div class="almatsurat-progress" id="almatsurat-progress" role="status" aria-live="off">
-        <div class="almatsurat-progress-text"><strong data-almatsurat-done></strong><span data-almatsurat-session></span></div>
-        <div class="almatsurat-progress-bar"><i></i></div>
-        <div class="almatsurat-progress-foot"><small data-almatsurat-streak></small><div class="almatsurat-progress-actions"><button type="button" class="almatsurat-sheet-button" data-almatsurat-sheet-open aria-haspopup="dialog" aria-label="Tampilan dan ukuran huruf" title="Tampilan">${icon('sliders')}</button><button type="button" class="almatsurat-focus-start" data-focus-open>${icon('play')}Mode fokus</button></div></div>
-      </div>
-      <div class="almatsurat-list" id="almatsurat-list" aria-live="polite"></div>
-      <p class="almatsurat-source">Susunan mengikuti Al-Wazifah as-Sugra dan al-Kubra karya Hasan al-Banna. Teks, latin, dan terjemahan Indonesia ayat dari EQuran.id; terjemahan Inggris Al-Qur’an dari AlQuran Cloud (Pickthall). Terjemahan Inggris doa disusun untuk aplikasi.</p>
-      ${dhikrFocusMarkup()}
-      ${almatsuratSheetMarkup()}
+      <div class="empty-state" aria-busy="true">Memuat bacaan…</div>
     </section>
     <section class="surah-section arbain-catalog" id="arbain-catalog" ${activeCatalog === 'arbain' ? '' : 'hidden'}>
       <div class="section-heading"><div><span class="eyebrow">HADIS PILIHAN IMAM AN-NAWAWI</span><h2>Arba’in Nawawi <span class="count-badge">42</span></h2></div></div>
-      ${arbainWeekMarkup()}
-      <div class="almatsurat-progress asma-progress" id="arbain-progress" role="status" aria-live="off">
-        <div class="almatsurat-progress-text"><strong data-arbain-done></strong><span>Hafalan</span></div>
-        <div class="almatsurat-progress-bar"><i></i></div>
-      </div>
-      <div class="catalog-toolbar asma-toolbar">
-        <label class="search-box">${icon('search')}<input id="arbain-search" type="search" placeholder="Cari judul, perawi, kata, atau nomor" aria-label="Cari hadis berdasarkan judul, perawi, isi, atau nomor" autocomplete="off"></label>
-        <div class="filter-row" role="group" aria-label="Saring hafalan">${[['all', 'Semua'], ['belum', 'Belum hafal'], ['hafal', 'Sudah hafal']].map(([value, label]) => `<button type="button" class="filter ${arbainFilter === value ? 'active' : ''}" data-arbain-filter="${value}" aria-pressed="${arbainFilter === value}">${label}</button>`).join('')}</div>
-        <label class="asma-mode-toggle"><input type="checkbox" id="arbain-hafalan-mode" ${preferences.arbainHafalanMode ? 'checked' : ''}><span><strong>Mode hafalan</strong><small>Teks Arab disamarkan saat membaca; ketuk untuk membuka</small></span></label>
-      </div>
-      <div class="arbain-list" id="arbain-list"></div>
-      <p class="almatsurat-source">Al-Arba‘in An-Nawawiyyah karya Imam An-Nawawi (w. 676 H). Teks Arab dari dataset terbuka hadith-api (edisi ara-nawawi); judul, terjemahan Indonesia, dan keterangan sumber disusun untuk aplikasi ini.</p>
-      ${arbainReaderMarkup()}
+      <div class="empty-state" aria-busy="true">Memuat hadis…</div>
     </section>
     <section class="surah-section mutabaah-catalog" id="mutabaah-catalog" ${activeCatalog === 'mutabaah' ? '' : 'hidden'}>
       <div class="section-heading"><div><span class="eyebrow">CATATAN AMALAN HARIAN</span><h2>Mutabaah Yaumiyah</h2></div><p class="data-note">Tersimpan di perangkat ini</p></div>
@@ -960,15 +907,13 @@ function renderIndex() {
   bindSavedCatalog();
   bindProgressCard();
   bindPrayerTimes();
-  bindAlmatsuratControls();
   if (activeCatalog === 'tersimpan') {
     drawSavedCatalog();
     requestAnimationFrame(() => document.querySelector('.catalog-tabs')?.scrollIntoView({ block: 'start' }));
   }
   if (activeCatalog === 'asmaulhusna') loadAsmaulHusna();
-  if (activeCatalog === 'almatsurat') drawAlmatsurat({ resume: true });
-  bindArbain();
-  if (activeCatalog === 'arbain') drawArbain();
+  if (activeCatalog === 'almatsurat') openAlmatsurat();
+  if (activeCatalog === 'arbain') openArbain();
   if (activeCatalog === 'mutabaah') openMutabaah();
   loadDailyAyah();
   fillHijriDate();
@@ -1043,11 +988,11 @@ function renderIndex() {
     document.querySelector('#almatsurat-catalog').hidden = catalog !== 'almatsurat';
     document.querySelector('#arbain-catalog').hidden = catalog !== 'arbain';
     document.querySelector('#mutabaah-catalog').hidden = catalog !== 'mutabaah';
-    if (catalog === 'arbain') drawArbain();
+    if (catalog === 'arbain') openArbain();
     if (catalog === 'mutabaah') openMutabaah();
     if (catalog === 'tersimpan') drawSavedCatalog();
     if (catalog === 'asmaulhusna') loadAsmaulHusna();
-    if (catalog === 'almatsurat') drawAlmatsurat({ resume: true });
+    if (catalog === 'almatsurat') openAlmatsurat();
     document.querySelectorAll('[data-catalog-tab]').forEach((tab) => {
       const selected = tab === button;
       tab.classList.toggle('active', selected);
@@ -1056,13 +1001,10 @@ function renderIndex() {
     syncBottomNav();
     const url = new URL(location.href);
     url.searchParams.set('kategori', catalog);
+    // Versi dan waktu Al-Ma'tsurat ditulis oleh modulnya sendiri setelah tab itu terbuka.
     if (catalog !== 'almatsurat') {
       url.searchParams.delete('versi');
       url.searchParams.delete('waktu');
-    } else {
-      url.searchParams.set('versi', almatsuratVersion);
-      if (almatsuratPeriodChosen) url.searchParams.set('waktu', almatsuratPeriod);
-      else url.searchParams.delete('waktu');
     }
     history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
   }));
@@ -1073,6 +1015,28 @@ function renderIndex() {
   } else {
     loadSurahList();
   }
+}
+
+/* ---------- Arba'in Nawawi (tampilan di arbain-view.js, dimuat saat tabnya dibuka) ---------- */
+let arbainModule = null;
+function openArbain() {
+  arbainModule ??= import('./arbain-view.js');
+  arbainModule.then((module) => module.openArbain()).catch(() => {
+    arbainModule = null;
+    const node = document.querySelector('#arbain-catalog .empty-state');
+    if (node) node.textContent = 'Hadis gagal dimuat. Periksa koneksi lalu buka tab ini lagi.';
+  });
+}
+
+/* ---------- Al-Ma'tsurat (tampilan di almatsurat-view.js, dimuat saat tabnya dibuka) ---------- */
+let almatsuratModule = null;
+function openAlmatsurat() {
+  almatsuratModule ??= import('./almatsurat-view.js');
+  almatsuratModule.then((module) => module.openAlmatsurat()).catch(() => {
+    almatsuratModule = null;
+    const section = document.querySelector('#almatsurat-catalog .empty-state');
+    if (section) section.textContent = 'Bacaan gagal dimuat. Periksa koneksi lalu buka tab ini lagi.';
+  });
 }
 
 /* ---------- Mutabaah Yaumiyah (tampilan di mutabaah-view.js, dimuat saat tab dibuka) ---------- */
@@ -1092,16 +1056,17 @@ function mutabaahHomeMarkup() {
   const state = loadMutabaah();
   const today = localDayString(new Date());
   const score = state.role ? mutabaahDayScore(state, today) : null;
+  const pinned = state.role ? ' is-pinned' : '';
   // Pengingat: sudah memakai mutabaah, tapi hari ini belum ada isian.
   if (mutabaahNeedsReminder(state, today)) {
-    return `<a class="mutabaah-home is-reminder" href="/?kategori=mutabaah">
+    return `<a class="mutabaah-home is-reminder${pinned}" href="/?kategori=mutabaah">
       <span class="mutabaah-home-ring">${icon('bell')}</span>
       <span><span class="eyebrow">PENGINGAT MUTABAAH</span><strong>Mutabaah hari ini belum diisi</strong><small>Catat amalan sebelum tidur, walaupun sedikit</small></span>
       <span class="mutabaah-home-cta">Isi sekarang${icon('chevronRight')}</span>
     </a>`;
   }
   const text = !score ? 'Catat shalat, tilawah, dan dzikir harian' : `${score.done} dari ${score.total} amalan mencapai target`;
-  return `<a class="mutabaah-home" href="/?kategori=mutabaah" style="--p:${score?.percent ?? 0}">
+  return `<a class="mutabaah-home${pinned}" href="/?kategori=mutabaah" style="--p:${score?.percent ?? 0}">
     <span class="mutabaah-home-ring">${score ? `<b>${score.percent}%</b>` : icon('checklist')}</span>
     <span><span class="eyebrow">MUTABAAH YAUMIYAH</span><strong>${text}</strong></span>
     ${icon('chevronRight')}
@@ -1176,359 +1141,14 @@ function loadPrayerModule() {
 function bindPrayerTimes() {
   const section = document.querySelector('#prayer-times');
   if (!section) return;
-  afterFirstPaint(() => loadPrayerModule()
-    .then((module) => { if (section.isConnected) setupPrayerTimes(section, module); })
+  afterFirstPaint(() => Promise.all([loadPrayerModule(), import('./prayer-view.js')])
+    .then(([module, view]) => { if (section.isConnected) view.setupPrayerTimes(section, module); })
     .catch(() => {
       const node = section.querySelector('#prayer-schedule');
       if (node) node.innerHTML = '<p class="prayer-empty">Jadwal shalat gagal dimuat. Muat ulang halaman untuk mencoba lagi.</p>';
     }));
 }
 
-function setupPrayerTimes(section, {
-  clearPrayerLocation, formatPrayerDate, formatPrayerTime, getPrayerSchedule,
-  loadPrayerLocation, reverseGeocodePrayerLocation, savePrayerLocation,
-}) {
-  const status = section.querySelector('#prayer-location-status');
-  const scheduleNode = section.querySelector('#prayer-schedule');
-  const reminderPanel = section.querySelector('#prayer-reminders');
-  const reminderButton = section.querySelector('[data-prayer-reminder]');
-  const reminderStatus = section.querySelector('[data-prayer-reminder-status]');
-  const gpsButton = section.querySelector('[data-prayer-gps]');
-  const nameButton = section.querySelector('[data-prayer-name]');
-  const clearButton = section.querySelector('[data-prayer-clear]');
-  // Setelah "Hapus lokasi", deteksi otomatis berhenti sampai pengguna menekan "Perbarui lokasi".
-  const AUTO_OFF_KEY = 'nurquran-prayer-location-off';
-  let location = loadPrayerLocation();
-  let reminderEnabled = Boolean(readJson('nurquran-prayer-reminders', false));
-  let notificationTimer = null;
-  let locationNameLookupInProgress = false;
-  let lastLocationNameRequestAt = 0;
-  const menu = section.querySelector('.prayer-menu');
-  const PRAYER_ICONS = { imsak: 'star', fajr: 'dawn', sunrise: 'sunrise', dhuhr: 'sun', asr: 'sunDim', maghrib: 'sunset', isha: 'moon' };
-  let detecting = false;
-  let locationError = '';
-  let nextPrayerAt = 0;
-  let lastRenderAt = 0;
-
-  function countdownLabel(milliseconds) {
-    const total = Math.max(0, Math.ceil(milliseconds / 1000));
-    const pad = (value) => String(value).padStart(2, '0');
-    return `${pad(Math.floor(total / 3600))}:${pad(Math.floor((total % 3600) / 60))}:${pad(total % 60)}`;
-  }
-
-  function coordinateLabel(value, positive, negative) {
-    const direction = value < 0 ? negative : positive;
-    return `${Math.abs(value).toFixed(3)}° ${direction}`;
-  }
-
-  function isCurrentLocation(target) {
-    return location?.latitude === target.latitude && location?.longitude === target.longitude;
-  }
-
-  async function lookupLocationName() {
-    if (!location || locationNameLookupInProgress) return;
-    const target = { latitude: location.latitude, longitude: location.longitude };
-    locationNameLookupInProgress = true;
-    renderSchedule();
-    try {
-      const wait = Math.max(0, 1000 - (Date.now() - lastLocationNameRequestAt));
-      if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
-      lastLocationNameRequestAt = Date.now();
-      const areaName = await reverseGeocodePrayerLocation(target);
-      if (!isCurrentLocation(target)) return;
-      const resolvedLocation = { ...location, areaName, areaLookupStatus: 'resolved', areaLookupError: '' };
-      location = resolvedLocation;
-      try {
-        savePrayerLocation(resolvedLocation);
-      } catch (error) {
-        location = { ...resolvedLocation, areaLookupStatus: 'save-failed', areaLookupError: error.message };
-      }
-    } catch (error) {
-      if (!isCurrentLocation(target)) return;
-      const failedLocation = { ...location, areaName: '', areaLookupStatus: 'failed', areaLookupError: error.message };
-      location = failedLocation;
-      try {
-        savePrayerLocation(failedLocation);
-      } catch (storageError) {
-        location = { ...failedLocation, areaLookupError: `${error.message} (${storageError.message})` };
-      }
-    } finally {
-      locationNameLookupInProgress = false;
-      renderSchedule();
-    }
-  }
-
-  function getNextPrayer(now = new Date()) {
-    const today = getPrayerSchedule(location, now);
-    const prayer = today.prayers.find((item) => item.time > now);
-    if (prayer) return { ...prayer, date: today.date, timeZone: today.timeZone };
-    const tomorrow = getPrayerSchedule(location, new Date(now.getTime() + 12 * 60 * 60_000));
-    return { ...tomorrow.prayers[0], date: tomorrow.date, timeZone: tomorrow.timeZone, isTomorrow: true };
-  }
-
-  function updateReminderButton() {
-    const supported = 'Notification' in window;
-    reminderButton.disabled = !supported;
-    reminderButton.textContent = reminderEnabled ? 'Matikan pengingat' : 'Aktifkan pengingat';
-    reminderButton.setAttribute('aria-pressed', String(reminderEnabled));
-    if (!supported) reminderStatus.textContent = 'Browser ini tidak mendukung notifikasi.';
-    else if (reminderEnabled && Notification.permission !== 'granted') {
-      reminderStatus.textContent = 'Izin notifikasi belum aktif. Aktifkan izin di pengaturan browser.';
-    } else if (reminderEnabled) reminderStatus.textContent = 'Pengingat aktif selama aplikasi terbuka.';
-    else reminderStatus.textContent = 'Pengingat hanya berjalan saat aplikasi terbuka.';
-  }
-
-  async function sendPrayerNotification(next) {
-    const title = `Waktunya shalat ${next.name}`;
-    const options = {
-      body: `Sekarang waktu ${next.name.toLowerCase()} · ${formatPrayerTime(next.time, next.timeZone)}`,
-      icon: '/icon-192.png',
-      badge: '/icon-192.png',
-      tag: `prayer-${next.key}-${next.date}`,
-    };
-    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-      const registration = await navigator.serviceWorker.ready;
-      await registration.showNotification(title, options);
-      return;
-    }
-    new Notification(title, options);
-  }
-
-  function scheduleNextNotification() {
-    clearTimeout(notificationTimer);
-    notificationTimer = null;
-    if (!location || !reminderEnabled || !('Notification' in window) || Notification.permission !== 'granted') return;
-    let next;
-    try {
-      next = getNextPrayer();
-    } catch (error) {
-      reminderStatus.textContent = `Jadwal pengingat gagal dihitung: ${error.message}`;
-      return;
-    }
-    const delay = Math.max(0, next.time.getTime() - Date.now());
-    notificationTimer = setTimeout(() => {
-      notificationTimer = null;
-      sendPrayerNotification(next).then(scheduleNextNotification).catch((error) => {
-        reminderEnabled = false;
-        updateReminderButton();
-        try {
-          localStorage.setItem('nurquran-prayer-reminders', JSON.stringify(false));
-          reminderStatus.textContent = `Pengingat gagal ditampilkan: ${error.message}`;
-        } catch (storageError) {
-          reminderStatus.textContent = `Pengingat gagal ditampilkan: ${error.message}. Status tidak dapat disimpan: ${storageError.message}`;
-        }
-      });
-    }, delay);
-  }
-
-  function renderSchedule() {
-    lastRenderAt = Date.now();
-    status.removeAttribute('title');
-    if (!location) {
-      nextPrayerAt = 0;
-      status.textContent = detecting ? 'Mendeteksi lokasi…' : 'Lokasi belum aktif';
-      scheduleNode.innerHTML = detecting
-        ? `<div class="prayer-skeleton" role="status" aria-label="Mendeteksi lokasi perangkat"><div class="prayer-skeleton-hero"></div><div class="prayer-skeleton-grid">${'<i></i>'.repeat(7)}</div></div>`
-        : `<div class="prayer-empty"><span class="prayer-empty-icon">${icon('mapPin')}</span><strong>Aktifkan lokasi perangkat</strong>
-          <p>${escapeHtml(locationError || 'Jadwal shalat dihitung otomatis mengikuti lokasi perangkat Anda.')}</p>
-          <button type="button" class="prayer-button primary" data-prayer-detect>Gunakan lokasi saya</button></div>`;
-      reminderPanel.hidden = true;
-      nameButton.hidden = true;
-      clearButton.hidden = true;
-      return;
-    }
-    try {
-      const now = new Date();
-      const schedule = getPrayerSchedule(location, now);
-      const next = getNextPrayer(now);
-      const rows = [
-        { name: 'Imsak', key: 'imsak', time: schedule.imsak, note: '10 menit sebelum Subuh', secondary: true },
-        schedule.prayers[0],
-        { name: 'Terbit', key: 'sunrise', time: schedule.sunrise, note: 'Matahari terbit', secondary: true },
-        ...schedule.prayers.slice(1),
-      ];
-      const coordinates = `${coordinateLabel(location.latitude, 'U', 'S')}, ${coordinateLabel(location.longitude, 'T', 'B')}`;
-      // Tanpa nama daerah, chip menampilkan kota zona waktu; koordinat hanya muncul sebagai tooltip.
-      status.textContent = location.areaName
-        || (locationNameLookupInProgress
-          ? 'Mencari nama daerah…'
-          : `Zona waktu ${schedule.timeZone.split('/').pop().replace(/_/g, ' ')}`);
-      status.title = `${coordinates} · ${schedule.timeZone}`;
-      nextPrayerAt = next.time.getTime();
-      scheduleNode.innerHTML = `<div class="prayer-hero">
-          <div class="prayer-hero-main">
-            <span class="prayer-hero-label">Shalat berikutnya${next.isTomorrow ? ' · besok' : ''}</span>
-            <strong class="prayer-hero-name">${icon(PRAYER_ICONS[next.key])}${escapeHtml(next.name)}</strong>
-            <span class="prayer-hero-date">${escapeHtml(formatPrayerDate(now, schedule.timeZone))}</span>
-          </div>
-          <div class="prayer-hero-side">
-            <time class="prayer-hero-time" datetime="${next.time.toISOString()}">${formatPrayerTime(next.time, next.timeZone)}</time>
-            <span class="prayer-hero-countdown"><span data-prayer-countdown>${countdownLabel(nextPrayerAt - now.getTime())}</span> lagi</span>
-          </div>
-        </div>
-        <div class="prayer-grid">${rows.map(({ name, key, time, note = '', secondary = false }) => {
-          const state = key === next.key ? ' is-next' : time <= now ? ' is-past' : '';
-          return `<div class="prayer-time${secondary ? ' secondary' : ''}${state}">
-          ${icon(PRAYER_ICONS[key])}<span>${name}</span><time datetime="${time.toISOString()}">${formatPrayerTime(time, schedule.timeZone)}</time>${note ? `<small>${note}</small>` : ''}
-        </div>`;
-        }).join('')}</div>`;
-      reminderPanel.hidden = false;
-      nameButton.hidden = Boolean(location.areaName) || locationNameLookupInProgress;
-      nameButton.disabled = locationNameLookupInProgress;
-      nameButton.textContent = location.areaLookupStatus === 'failed' ? 'Coba lagi nama daerah' : 'Cari nama daerah';
-      nameButton.title = location.areaLookupError ?? '';
-      clearButton.hidden = false;
-      updateReminderButton();
-    } catch (error) {
-      nextPrayerAt = 0;
-      status.textContent = `Jadwal gagal dihitung: ${error.message}`;
-      scheduleNode.innerHTML = '<p class="prayer-empty">Tekan “Perbarui lokasi” untuk mendeteksi ulang.</p>';
-      reminderPanel.hidden = true;
-    }
-  }
-
-  function saveLocation(nextLocation) {
-    try {
-      const savedLocation = { ...nextLocation, areaName: '', areaLookupStatus: 'not-requested', areaLookupError: '' };
-      savePrayerLocation(savedLocation);
-      location = savedLocation;
-      renderSchedule();
-      scheduleNextNotification();
-    } catch (error) {
-      status.textContent = `Lokasi tidak dapat disimpan: ${error.message}`;
-    }
-  }
-
-  function toggleReminder() {
-    if (reminderEnabled) {
-      try {
-        localStorage.setItem('nurquran-prayer-reminders', JSON.stringify(false));
-        reminderEnabled = false;
-        clearTimeout(notificationTimer);
-        notificationTimer = null;
-        updateReminderButton();
-      } catch (error) {
-        reminderStatus.textContent = `Pengingat tidak dapat dimatikan: ${error.message}`;
-      }
-      return;
-    }
-    if (!('Notification' in window)) {
-      reminderStatus.textContent = 'Browser ini tidak mendukung notifikasi.';
-      return;
-    }
-    const permissionRequest = Notification.permission === 'default'
-      ? Notification.requestPermission()
-      : Promise.resolve(Notification.permission);
-    permissionRequest.then((permission) => {
-      if (permission !== 'granted') {
-        reminderStatus.textContent = permission === 'denied'
-          ? 'Izin notifikasi ditolak. Ubah izin di pengaturan browser untuk mengaktifkan pengingat.'
-          : 'Izin notifikasi belum diberikan.';
-        return;
-      }
-      localStorage.setItem('nurquran-prayer-reminders', JSON.stringify(true));
-      reminderEnabled = true;
-      updateReminderButton();
-      scheduleNextNotification();
-    }).catch((error) => {
-      reminderStatus.textContent = `Permintaan izin notifikasi gagal: ${error.message}`;
-    });
-  }
-
-  // silent: pembaruan di latar belakang; jadwal dari lokasi tersimpan tetap tampil bila deteksi gagal.
-  function detectLocation({ silent = false } = {}) {
-    // Galat tampil di kartu kosong bila belum ada lokasi, atau sebentar di chip bila jadwal sudah tampil.
-    const fail = (message) => {
-      detecting = false;
-      if (silent) return;
-      locationError = message;
-      renderSchedule();
-      if (location) status.textContent = message;
-    };
-    if (!navigator.geolocation) {
-      fail('Browser ini tidak mendukung deteksi lokasi.');
-      return;
-    }
-    gpsButton.disabled = true;
-    detecting = true;
-    locationError = '';
-    if (!silent) {
-      renderSchedule();
-      if (location) status.textContent = 'Memperbarui lokasi…';
-    }
-    navigator.geolocation.getCurrentPosition(({ coords }) => {
-      gpsButton.disabled = false;
-      detecting = false;
-      // Simpan ulang hanya bila perangkat berpindah (~1 km) agar nama daerah yang sudah dicari tidak hilang.
-      const moved = !location || location.source !== 'gps'
-        || Math.abs(location.latitude - coords.latitude) > 0.01
-        || Math.abs(location.longitude - coords.longitude) > 0.01;
-      if (moved) saveLocation({ latitude: coords.latitude, longitude: coords.longitude, source: 'gps' });
-      else renderSchedule();
-    }, (error) => {
-      gpsButton.disabled = false;
-      const messages = {
-        1: 'Izin lokasi ditolak. Izinkan akses lokasi di pengaturan browser, lalu coba lagi.',
-        2: 'Lokasi tidak tersedia. Aktifkan layanan lokasi perangkat, lalu coba lagi.',
-        3: 'Permintaan lokasi terlalu lama. Coba lagi.',
-      };
-      fail(messages[error.code] ?? `Lokasi gagal diperoleh: ${error.message}`);
-    }, { enableHighAccuracy: false, timeout: 15_000, maximumAge: 300_000 });
-  }
-
-  function requestLocation() {
-    try { localStorage.removeItem(AUTO_OFF_KEY); } catch { /* deteksi tetap dijalankan */ }
-    detectLocation();
-  }
-
-  gpsButton.addEventListener('click', requestLocation);
-  scheduleNode.addEventListener('click', (event) => {
-    if (event.target.closest('[data-prayer-detect]')) requestLocation();
-  });
-  // Menu tertutup setelah salah satu aksinya dipilih atau saat pengguna mengetuk di luar menu.
-  menu.querySelector('.prayer-menu-list').addEventListener('click', () => { menu.open = false; });
-  const closeMenuOnOutsideClick = (event) => {
-    if (!section.isConnected) document.removeEventListener('click', closeMenuOnOutsideClick);
-    else if (!menu.contains(event.target)) menu.open = false;
-  };
-  document.addEventListener('click', closeMenuOnOutsideClick);
-  nameButton.addEventListener('click', lookupLocationName);
-  clearButton.addEventListener('click', () => {
-    try {
-      clearPrayerLocation();
-      localStorage.setItem(AUTO_OFF_KEY, '1');
-    } catch (error) {
-      status.textContent = `Lokasi tidak dapat dihapus: ${error.message}`;
-      return;
-    }
-    location = null;
-    reminderEnabled = false;
-    clearTimeout(notificationTimer);
-    notificationTimer = null;
-    renderSchedule();
-    try {
-      localStorage.setItem('nurquran-prayer-reminders', JSON.stringify(false));
-    } catch (error) {
-      status.textContent = `Lokasi dihapus, tetapi status pengingat tidak dapat disimpan: ${error.message}`;
-    }
-  });
-  reminderButton.addEventListener('click', toggleReminder);
-
-  renderSchedule();
-  if (location && reminderEnabled) scheduleNextNotification();
-  let autoDetect = true;
-  try { autoDetect = !localStorage.getItem(AUTO_OFF_KEY); } catch { /* anggap aktif */ }
-  if (autoDetect) detectLocation({ silent: Boolean(location) });
-  // Hitung mundur berjalan tiap detik; jadwal dirender ulang tiap menit dan saat waktu shalat tiba.
-  const ticker = setInterval(() => {
-    if (!section.isConnected) { clearInterval(ticker); return; }
-    if (!location || !nextPrayerAt) return;
-    const remaining = nextPrayerAt - Date.now();
-    if (remaining <= 0 || Date.now() - lastRenderAt >= 60_000) { renderSchedule(); return; }
-    const countdown = scheduleNode.querySelector('[data-prayer-countdown]');
-    if (countdown) countdown.textContent = countdownLabel(remaining);
-  }, 1000);
-}
 
 /* ---------- Pencarian ayat (terjemahan, Arab, atau rujukan surah:ayat) ---------- */
 
@@ -2101,1031 +1721,6 @@ function bindAsmaulHusna() {
   });
 }
 
-/* ---------- Arba'in Nawawi ---------- */
-const ARBAIN_STORAGE_KEY = 'nurquran-arbain-hafal';
-
-function arbainMemorized() {
-  const saved = readJson(ARBAIN_STORAGE_KEY, []);
-  return new Set(Array.isArray(saved) ? saved.map(Number) : []);
-}
-
-const ARBAIN_LAST_KEY = 'nurquran-arbain-last';
-
-function setArbainMemorized(number, hafal) {
-  const memorized = arbainMemorized();
-  if (hafal) memorized.add(number);
-  else memorized.delete(number);
-  try {
-    localStorage.setItem(ARBAIN_STORAGE_KEY, JSON.stringify([...memorized].sort((a, b) => a - b)));
-  } catch {
-    showToast('Hafalan tidak dapat disimpan di perangkat ini');
-  }
-}
-
-// Data 42 hadis cukup besar (teks Arab lengkap) dan hanya dipakai di tab Arba'in: dimuat saat tab dibuka.
-let ARBAIN_HADITHS = [];
-let arbainDataPromise = null;
-function loadArbainData() {
-  arbainDataPromise ??= import('./arbain-data.js').then((module) => { ARBAIN_HADITHS = module.ARBAIN_HADITHS; })
-    .catch((error) => { arbainDataPromise = null; throw error; });
-  return arbainDataPromise;
-}
-
-function arbainByNumber(number) {
-  return ARBAIN_HADITHS.find((hadith) => hadith.number === number) ?? null;
-}
-
-// Hadis pekan ini: berganti setiap Senin, berurutan 1–42 (pas untuk target satu hadis per pekan).
-function arbainOfWeek() {
-  return ARBAIN_HADITHS[weeklyIndex(ARBAIN_HADITHS.length)];
-}
-
-function arbainWeekMarkup() {
-  if (!ARBAIN_HADITHS.length) return '<div class="arbain-week"></div>';
-  const hadith = arbainOfWeek();
-  const last = readJson(ARBAIN_LAST_KEY, null);
-  const lastHadith = last && arbainByNumber(Number(last.number));
-  const resume = lastHadith && lastHadith.number !== hadith.number
-    ? `<button type="button" class="arbain-resume" data-arbain-open="${lastHadith.number}">${icon('arrowUpRight')}<span>Lanjutkan hadis ke-${lastHadith.number}: ${escapeHtml(lastHadith.title)}</span></button>`
-    : '';
-  return `<div class="arbain-week">
-    <button type="button" class="arbain-week-card" data-arbain-open="${hadith.number}">
-      <span class="eyebrow">HADIS PEKAN INI · NO. ${hadith.number}</span>
-      <strong>${escapeHtml(hadith.title)}</strong>
-      <small>Dari ${escapeHtml(hadith.narrator)} · ${escapeHtml(hadith.source)}</small>
-      <span class="arbain-week-cta">Baca &amp; hafalkan${icon('chevronRight')}</span>
-    </button>
-    ${resume}
-  </div>`;
-}
-
-function updateArbainProgress() {
-  const memorized = arbainMemorized();
-  const total = ARBAIN_HADITHS.length;
-  document.querySelectorAll('[data-arbain-card]').forEach((card) => {
-    card.classList.toggle('is-done', memorized.has(Number(card.dataset.arbainCard)));
-  });
-  const panel = document.querySelector('#arbain-progress');
-  if (!panel) return;
-  const count = ARBAIN_HADITHS.filter((hadith) => memorized.has(hadith.number)).length;
-  panel.querySelector('[data-arbain-done]').textContent = count === total
-    ? `Masya Allah, semua ${total} hadis sudah dihafal`
-    : `${count} dari ${total} hadis sudah dihafal`;
-  panel.querySelector('.almatsurat-progress-bar i').style.width = `${(count / total) * 100}%`;
-  panel.classList.toggle('is-complete', count === total);
-}
-
-function drawArbain() {
-  const list = document.querySelector('#arbain-list');
-  if (!list) return;
-  if (!ARBAIN_HADITHS.length) {
-    list.setAttribute('aria-busy', 'true');
-    list.innerHTML = '<div class="empty-state">Memuat hadis…</div>';
-    loadArbainData().then(() => {
-      list.removeAttribute('aria-busy');
-      const week = document.querySelector('.arbain-week');
-      if (week) week.outerHTML = arbainWeekMarkup();
-      drawArbain();
-    }).catch(() => {
-      list.removeAttribute('aria-busy');
-      list.innerHTML = '<div class="empty-state">Hadis gagal dimuat. Periksa koneksi lalu buka tab ini lagi.</div>';
-    });
-    return;
-  }
-  const raw = document.querySelector('#arbain-search')?.value.trim() ?? '';
-  const matchesQuery = arbainMatcher(raw);
-  const memorized = arbainMemorized();
-  const matches = ARBAIN_HADITHS.filter((hadith) => {
-    if (arbainFilter === 'hafal' && !memorized.has(hadith.number)) return false;
-    if (arbainFilter === 'belum' && memorized.has(hadith.number)) return false;
-    return matchesQuery(hadith);
-  });
-  list.innerHTML = matches.length
-    ? matches.map((hadith) => `<button type="button" class="arbain-card" data-arbain-card="${hadith.number}" data-arbain-open="${hadith.number}">
-      <span class="dhikr-number">${hadith.number}</span>
-      <span class="arbain-title"><strong>${escapeHtml(hadith.title)}</strong><small>Dari ${escapeHtml(hadith.narrator)} · ${escapeHtml(hadith.source)}</small></span>
-      <span class="arbain-badge">${icon('check')}Hafal</span>
-      ${icon('chevronRight')}
-    </button>`).join('')
-    : `<div class="empty-state">${arbainFilter === 'hafal' && !raw ? 'Belum ada hadis yang ditandai hafal.' : arbainFilter === 'belum' && !raw ? 'Masya Allah, semua hadis sudah dihafal.' : 'Hadis tidak ditemukan. Coba kata kunci lain, misalnya “niat” atau nomor hadis.'}</div>`;
-  updateArbainProgress();
-}
-
-/* Tampilan baca satu hadis: layar penuh, geser untuk pindah, salin, bagikan, tandai hafal. */
-function arbainReaderMarkup() {
-  return `<dialog class="dhikr-focus hadith-reader" id="hadith-reader" aria-labelledby="hadith-reader-title">
-    <div class="dhikr-focus-top">
-      <button type="button" class="icon-button" data-hadith-close aria-label="Tutup" title="Tutup">${icon('close')}</button>
-      <div class="dhikr-focus-meta"><span data-hadith-position></span><strong id="hadith-reader-title" data-hadith-title></strong></div>
-      <span class="arbain-badge hadith-reader-badge">${icon('check')}Hafal</span>
-    </div>
-    <div class="dhikr-focus-progress" aria-hidden="true"><i></i></div>
-    <div class="dhikr-focus-body hadith-reader-body" data-hadith-body>
-      <p class="hadith-reader-narrator" data-hadith-narrator></p>
-      <div class="hadith-reader-arabic-wrap">
-        <p class="arbain-arabic" lang="ar" dir="rtl" data-hadith-arabic></p>
-        <button type="button" class="hadith-reveal" data-hadith-reveal>${icon('eye')}Ketuk untuk melihat teks Arab</button>
-      </div>
-      <p class="arbain-meaning" data-hadith-meaning></p>
-      <p class="hadith-reader-source" data-hadith-source></p>
-    </div>
-    <div class="hadith-reader-bar">
-      <button type="button" class="dhikr-focus-nav" data-hadith-step="-1" aria-label="Hadis sebelumnya" title="Hadis sebelumnya">${icon('chevronLeft')}</button>
-      <div class="hadith-reader-actions">
-        <button type="button" class="asma-action" data-hadith-hafal aria-pressed="false">${icon('check')}<span>Tandai hafal</span></button>
-        <button type="button" class="asma-action" data-hadith-copy>${icon('note')}<span>Salin</span></button>
-        <button type="button" class="asma-action" data-hadith-share>${icon('share')}<span>Bagikan</span></button>
-      </div>
-      <button type="button" class="dhikr-focus-nav" data-hadith-step="1" aria-label="Hadis berikutnya" title="Hadis berikutnya">${icon('chevronRight')}</button>
-    </div>
-  </dialog>`;
-}
-
-function arbainShareText(hadith) {
-  return `${hadith.title} — Arba’in Nawawi no. ${hadith.number}\n\n${hadith.arabic}\n\n${hadith.meaning}\n\n(${hadith.source})`;
-}
-
-function renderArbainReader(direction = 0) {
-  const dialog = document.querySelector('#hadith-reader');
-  const hadith = arbainByNumber(arbainReader.number);
-  if (!dialog || !hadith) return;
-  const total = ARBAIN_HADITHS.length;
-  const memorized = arbainMemorized();
-  const hafal = memorized.has(hadith.number);
-  dialog.querySelector('[data-hadith-position]').textContent = `Hadis ke-${hadith.number} dari ${total}`;
-  dialog.querySelector('[data-hadith-title]').textContent = hadith.title;
-  dialog.querySelector('[data-hadith-narrator]').textContent = `Dari ${hadith.narrator}`;
-  dialog.querySelector('[data-hadith-arabic]').textContent = hadith.arabic;
-  dialog.querySelector('[data-hadith-meaning]').textContent = hadith.meaning;
-  dialog.querySelector('[data-hadith-source]').textContent = hadith.source;
-  dialog.querySelector('.dhikr-focus-progress i').style.width = `${(memorized.size / total) * 100}%`;
-  dialog.classList.toggle('is-hafal', hafal);
-  // Mode hafalan: teks Arab disamarkan sampai diketuk, untuk menguji hafalan dari terjemahannya.
-  dialog.classList.toggle('hide-arabic', Boolean(preferences.arbainHafalanMode) && !arbainReader.revealed);
-  const hafalButton = dialog.querySelector('[data-hadith-hafal]');
-  hafalButton.setAttribute('aria-pressed', String(hafal));
-  hafalButton.querySelector('span').textContent = hafal ? 'Sudah hafal' : 'Tandai hafal';
-  dialog.querySelector('[data-hadith-step="-1"]').disabled = hadith.number === 1;
-  dialog.querySelector('[data-hadith-step="1"]').disabled = hadith.number === total;
-  const body = dialog.querySelector('[data-hadith-body]');
-  if (direction) {
-    body.scrollTop = 0;
-    body.classList.remove('slide-next', 'slide-prev');
-    void body.offsetWidth; // mulai ulang animasi
-    body.classList.add(direction > 0 ? 'slide-next' : 'slide-prev');
-  }
-}
-
-function openArbainReader(number) {
-  const dialog = document.querySelector('#hadith-reader');
-  if (!dialog || !arbainByNumber(number)) return;
-  arbainReader.number = number;
-  arbainReader.revealed = false;
-  dialog.querySelector('[data-hadith-body]').scrollTop = 0;
-  renderArbainReader();
-  openDialog(dialog);
-  try { localStorage.setItem(ARBAIN_LAST_KEY, JSON.stringify({ number, at: Date.now() })); } catch { /* opsional */ }
-}
-
-function stepArbainReader(delta) {
-  const next = arbainReader.number + delta;
-  if (!arbainByNumber(next)) return;
-  arbainReader.number = next;
-  arbainReader.revealed = false;
-  renderArbainReader(delta);
-  try { localStorage.setItem(ARBAIN_LAST_KEY, JSON.stringify({ number: next, at: Date.now() })); } catch { /* opsional */ }
-}
-
-async function shareArbain(hadith, button) {
-  if (button.disabled) return;
-  button.disabled = true;
-  try {
-    // Hadis pendek dibagikan sebagai gambar; hadis panjang sebagai teks agar tidak terpotong.
-    if (textImageFits(hadith.arabic, hadith.meaning)) {
-      showToast('Menyiapkan gambar...');
-      const result = await shareTextImage({
-        arabic: hadith.arabic,
-        translation: hadith.meaning,
-        reference: `Arba’in Nawawi · ${hadith.number} · ${hadith.source}`,
-        fileName: `Arbain-Nawawi-${hadith.number}.png`,
-      });
-      if (result === 'downloaded') showToast('Gambar tersimpan di folder unduhan');
-      else if (result === 'shared') showToast('Gambar siap dibagikan');
-      return;
-    }
-    const text = arbainShareText(hadith);
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: hadith.title, text });
-        return;
-      } catch (error) {
-        if (error?.name === 'AbortError') return;
-      }
-    }
-    await navigator.clipboard.writeText(text);
-    showToast('Hadis disalin. Tempelkan untuk membagikan.');
-  } catch {
-    showToast('Hadis gagal dibagikan. Coba lagi.');
-  } finally {
-    button.disabled = false;
-  }
-}
-
-function bindArbainReader() {
-  const dialog = document.querySelector('#hadith-reader');
-  if (!dialog || dialog.dataset.bound) return;
-  dialog.dataset.bound = 'true';
-  dialog.addEventListener('close', () => {
-    // Daftar mengikuti status hafal terbaru dan menunjukkan hadis terakhir yang dibaca.
-    drawArbain();
-    const week = document.querySelector('.arbain-week');
-    if (week) week.outerHTML = arbainWeekMarkup();
-    document.querySelector(`#arbain-list [data-arbain-card="${arbainReader.number}"]`)?.scrollIntoView({ block: 'nearest' });
-  });
-  dialog.addEventListener('click', async (event) => {
-    const hadith = arbainByNumber(arbainReader.number);
-    if (event.target.closest('[data-hadith-close]')) {
-      closeDialog(dialog);
-      return;
-    }
-    const step = event.target.closest('[data-hadith-step]');
-    if (step) {
-      stepArbainReader(Number(step.dataset.hadithStep));
-      return;
-    }
-    if (event.target.closest('[data-hadith-reveal]') || (dialog.classList.contains('hide-arabic') && event.target.closest('[data-hadith-arabic]'))) {
-      arbainReader.revealed = true;
-      renderArbainReader();
-      return;
-    }
-    if (event.target.closest('[data-hadith-hafal]')) {
-      const hafal = !arbainMemorized().has(hadith.number);
-      setArbainMemorized(hadith.number, hafal);
-      navigator.vibrate?.(hafal ? [20, 40, 20] : 10);
-      if (hafal) showToast(`Hadis ke-${hadith.number} ditandai hafal`);
-      renderArbainReader();
-      updateArbainProgress();
-      return;
-    }
-    if (event.target.closest('[data-hadith-copy]')) {
-      try {
-        await navigator.clipboard.writeText(arbainShareText(hadith));
-        showToast('Hadis disalin');
-      } catch {
-        showToast('Tidak dapat menyalin di perangkat ini');
-      }
-      return;
-    }
-    const share = event.target.closest('[data-hadith-share]');
-    if (share) shareArbain(hadith, share);
-  });
-  dialog.addEventListener('keydown', (event) => {
-    if (event.key === 'ArrowRight') { event.preventDefault(); stepArbainReader(1); }
-    if (event.key === 'ArrowLeft') { event.preventDefault(); stepArbainReader(-1); }
-  });
-  // Geser ke kiri = hadis berikutnya, ke kanan = sebelumnya (hanya gerakan yang jelas mendatar).
-  let touchStart = null;
-  const body = dialog.querySelector('[data-hadith-body]');
-  body.addEventListener('touchstart', (event) => {
-    const touch = event.touches[0];
-    touchStart = event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
-  }, { passive: true });
-  body.addEventListener('touchend', (event) => {
-    if (!touchStart) return;
-    const touch = event.changedTouches[0];
-    const dx = touch.clientX - touchStart.x;
-    const dy = touch.clientY - touchStart.y;
-    touchStart = null;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.6) stepArbainReader(dx < 0 ? 1 : -1);
-  }, { passive: true });
-}
-
-function bindArbain() {
-  bindArbainReader();
-  // Kartu daftar, kartu "Hadis pekan ini", dan tautan "Lanjutkan" membuka tampilan baca.
-  document.querySelector('#arbain-catalog')?.addEventListener('click', (event) => {
-    const open = event.target.closest('[data-arbain-open]');
-    if (open) openArbainReader(Number(open.dataset.arbainOpen));
-  });
-  document.querySelector('#arbain-search')?.addEventListener('input', drawArbain);
-  document.querySelectorAll('[data-arbain-filter]').forEach((button) => button.addEventListener('click', () => {
-    arbainFilter = button.dataset.arbainFilter;
-    document.querySelectorAll('[data-arbain-filter]').forEach((item) => {
-      item.classList.toggle('active', item === button);
-      item.setAttribute('aria-pressed', String(item === button));
-    });
-    drawArbain();
-  }));
-  document.querySelector('#arbain-hafalan-mode')?.addEventListener('change', (event) => {
-    preferences.arbainHafalanMode = event.currentTarget.checked;
-    savePreferences();
-  });
-}
-
-// Bacaan Al-Ma'tsurat hanya dipakai di tab Al-Ma'tsurat: dimuat saat tab dibuka, bersama modul jadwal
-// shalat agar batas pagi/petang dan tanggal riwayat dihitung dari waktu Subuh/Ashar yang sebenarnya.
-function loadAlmatsuratData() {
-  almatsuratDataPromise ??= Promise.all([
-    import('./almatsurat-data.js'),
-    loadPrayerModule().catch(() => { /* pakai perkiraan jam */ }),
-  ]).then(([data]) => {
-    ({ ALMATSURAT_DHIKR, ALMATSURAT_ORDER, ALMATSURAT_QURAN } = data);
-    almatsuratLoaded = true;
-  }).catch((error) => { almatsuratDataPromise = null; throw error; });
-  return almatsuratDataPromise;
-}
-
-// Batas Subuh dan Ashar hari ini: dari jadwal shalat bila lokasi sudah diatur, selain itu perkiraan jam.
-function almatsuratBoundaries(now = new Date()) {
-  const location = prayerModule?.loadPrayerLocation() ?? null;
-  const cacheKey = `${localDayString(now)}|${prayerModule ? 'jadwal' : 'perkiraan'}|${location ? `${location.latitude},${location.longitude}` : ''}`;
-  if (almatsuratBoundaryCache?.key === cacheKey) return almatsuratBoundaryCache.value;
-  let value = null;
-  if (location) {
-    try {
-      const schedule = prayerModule.getPrayerSchedule(location, now);
-      const time = (key) => schedule.prayers.find((prayer) => prayer.key === key)?.time;
-      if (time('fajr') && time('asr')) value = { fajr: time('fajr'), asr: time('asr') };
-    } catch { /* pakai perkiraan jam */ }
-  }
-  value ??= defaultAlmatsuratBoundaries(now);
-  almatsuratBoundaryCache = { key: cacheKey, value };
-  return value;
-}
-
-function autoAlmatsuratPeriod(now = new Date()) {
-  return almatsuratPeriodAt(now, almatsuratBoundaries(now));
-}
-
-function almatsuratDay(now = new Date()) {
-  return almatsuratDayFor(now, almatsuratPeriod, almatsuratBoundaries(now).fajr);
-}
-
-function almatsuratStorageKey() {
-  return `nurquran-almatsurat-${almatsuratDay()}-${almatsuratVersion}-${almatsuratPeriod}`;
-}
-
-function almatsuratProgress() {
-  const progress = readJson(almatsuratStorageKey(), {});
-  return progress && typeof progress === 'object' && !Array.isArray(progress) ? progress : {};
-}
-
-function almatsuratTarget(id) {
-  return Number((ALMATSURAT_QURAN[id] ?? ALMATSURAT_DHIKR[id])?.count) || 1;
-}
-
-function almatsuratCount(progress, id) {
-  return Math.min(almatsuratTarget(id), Math.max(0, Number(progress[id]) || 0));
-}
-
-function almatsuratPeriodLabel() {
-  return `${almatsuratPeriod === 'pagi' ? 'Pagi' : 'Petang'} · ${almatsuratVersion === 'sughra' ? 'Sugra' : 'Kubra'}`;
-}
-
-/* ---------- Riwayat dzikir: hari-hari yang selesai, untuk rekap berturut-turut ---------- */
-// Bentuk: { "2026-12-12": { pagi: ["sughra"], petang: ["kubra"] } }
-const ALMATSURAT_HISTORY_KEY = 'nurquran-almatsurat-history';
-const ALMATSURAT_DAY_KEY = /^nurquran-almatsurat-(\d{4}-\d{2}-\d{2})-(sughra|kubra)-(pagi|petang)$/;
-
-function almatsuratHistory() {
-  const history = readJson(ALMATSURAT_HISTORY_KEY, {});
-  return history && typeof history === 'object' && !Array.isArray(history) ? history : {};
-}
-
-function almatsuratStreak(period) {
-  return almatsuratStreakFrom(almatsuratHistory(), period, almatsuratDay());
-}
-
-// Sekali saat dibuka: isi riwayat dari hitungan harian lama, lalu hapus hitungan lebih dari 7 hari
-// agar data tidak menumpuk di perangkat.
-let almatsuratHousekeepingDone = false;
-function almatsuratHousekeeping() {
-  if (almatsuratHousekeepingDone) return;
-  almatsuratHousekeepingDone = true;
-  try {
-    const history = almatsuratHistory();
-    const oldest = shiftDay(localDayString(new Date()), -7);
-    const keys = [];
-    for (let i = 0; i < localStorage.length; i += 1) keys.push(localStorage.key(i));
-    keys.forEach((key) => {
-      const match = key && ALMATSURAT_DAY_KEY.exec(key);
-      if (!match) return;
-      const [, day, version, period] = match;
-      const progress = readJson(key, {});
-      const order = almatsuratOrderFor(version, period);
-      if (order.length && order.every((id) => almatsuratCount(progress, id) >= almatsuratTarget(id))) {
-        setAlmatsuratHistory(history, day, period, version, true);
-      }
-      if (day < oldest) localStorage.removeItem(key);
-    });
-    const keepFrom = shiftDay(localDayString(new Date()), -400);
-    Object.keys(history).forEach((day) => { if (day < keepFrom) delete history[day]; });
-    localStorage.setItem(ALMATSURAT_HISTORY_KEY, JSON.stringify(history));
-  } catch { /* penyimpanan penuh atau diblokir: lewati */ }
-}
-
-function updateAlmatsuratCounters() {
-  const progress = almatsuratProgress();
-  document.querySelectorAll('.dhikr-counter').forEach((button) => {
-    const id = button.dataset.almatsuratCount;
-    const target = Number(button.dataset.countTarget);
-    const count = Math.min(target, Math.max(0, Number(progress[id]) || 0));
-    const complete = count >= target;
-    // Nama tombol diawali teks yang terlihat ("2 dari 3"), lalu nama bacaannya untuk pembaca layar.
-    const name = `<span class="sr-only">, ${escapeHtml(button.dataset.countName)}</span>`;
-    button.innerHTML = complete
-      ? `${icon('check')}<span class="sr-only">Selesai, ${target} dari ${target}</span>${name}`
-      : `<b>${count}</b> <small>dari ${target}</small>${name}`;
-    button.style.setProperty('--p', String(Math.round((count / target) * 100)));
-    button.disabled = complete;
-    button.classList.toggle('complete', complete);
-    const card = button.closest('.almatsurat-card');
-    card?.classList.toggle('is-done', complete);
-    const undo = card?.querySelector('[data-almatsurat-undo]');
-    if (undo) undo.hidden = count === 0;
-  });
-  // Progres keseluruhan dihitung dari susunan bacaan, bukan dari kartu, karena kartu ayat dimuat menyusul.
-  const panel = document.querySelector('#almatsurat-progress');
-  if (!panel) return;
-  const order = almatsuratOrder();
-  const done = order.filter((id) => almatsuratCount(progress, id) >= almatsuratTarget(id)).length;
-  const allDone = done === order.length;
-  try {
-    const history = almatsuratHistory();
-    setAlmatsuratHistory(history, almatsuratDay(), almatsuratPeriod, almatsuratVersion, allDone);
-    localStorage.setItem(ALMATSURAT_HISTORY_KEY, JSON.stringify(history));
-  } catch { /* riwayat bersifat pelengkap */ }
-  panel.querySelector('[data-almatsurat-done]').textContent = allDone
-    ? 'Alhamdulillah, semua bacaan selesai'
-    : `${done} dari ${order.length} bacaan selesai`;
-  panel.querySelector('[data-almatsurat-session]').textContent = almatsuratPeriodLabel();
-  panel.querySelector('i').style.width = `${(done / order.length) * 100}%`;
-  panel.classList.toggle('is-complete', allDone);
-  const { streak, lastWeek } = almatsuratStreak(almatsuratPeriod);
-  const periodName = almatsuratPeriod === 'pagi' ? 'pagi' : 'petang';
-  panel.querySelector('[data-almatsurat-streak]').innerHTML = streak
-    ? `${icon('flame')}<span>${streak} hari berturut-turut dzikir ${periodName} · ${lastWeek} dari 7 hari terakhir</span>`
-    : `<span>${lastWeek ? `${lastWeek} dari 7 hari terakhir` : `Mulai rutin dzikir ${periodName} hari ini`}</span>`;
-  const focusButton = panel.querySelector('[data-focus-open]');
-  if (focusButton) focusButton.lastChild.textContent = done && !allDone ? 'Lanjutkan fokus' : 'Mode fokus';
-  if (dhikrFocus.open) renderDhikrFocus();
-}
-
-function almatsuratCounterMarkup(entry) {
-  return `<button type="button" class="dhikr-counter" data-almatsurat-count="${entry.id}" data-count-target="${entry.count}" data-count-name="${escapeHtml(entry.title)}"><b>0</b> <small>dari ${entry.count}</small><span class="sr-only">, ${escapeHtml(entry.title)}</span></button>`;
-}
-
-function almatsuratCardMarkup(entry, index, content) {
-  return `<article class="almatsurat-card" data-dhikr-card="${entry.id}">
-    <header class="almatsurat-card-head"><span class="dhikr-number">${index + 1}</span><div><h3>${escapeHtml(entry.title)}</h3><span>${escapeHtml(content.subtitle ?? 'Dzikir pagi dan petang')}</span></div><span class="dhikr-repeat">${entry.count}×</span></header>
-    <p class="dhikr-arabic" lang="ar" dir="rtl">${content.arabic}</p>
-    <p class="dhikr-latin">${escapeHtml(content.latin)}</p>
-    <p class="dhikr-meaning">${escapeHtml(content.meaning)}</p>
-    <p class="dhikr-english" lang="en">${escapeHtml(content.english)}</p>
-    ${content.note ? `<p class="dhikr-note">${escapeHtml(content.note)}</p>` : ''}
-    <footer class="almatsurat-card-foot"><span>${escapeHtml(entry.reference ?? content.reference ?? 'Teks Al-Qur’an · EQuran.id')}</span><div class="dhikr-count-group"><button type="button" class="dhikr-undo" data-almatsurat-undo="${entry.id}" aria-label="Kurangi satu hitungan ${escapeHtml(entry.title)}" title="Kurangi satu hitungan" hidden>−1</button>${almatsuratCounterMarkup(entry)}</div></footer>
-  </article>`;
-}
-
-// Satu-satunya tempat hitungan diubah (kartu dan mode fokus). Mengembalikan hitungan baru, atau null bila gagal disimpan.
-function changeAlmatsuratCount(id, delta) {
-  const progress = almatsuratProgress();
-  const target = almatsuratTarget(id);
-  const before = almatsuratCount(progress, id);
-  const count = Math.min(target, Math.max(0, before + delta));
-  if (count === before) return count;
-  progress[id] = count;
-  try {
-    localStorage.setItem(almatsuratStorageKey(), JSON.stringify(progress));
-  } catch {
-    showToast('Hitungan tidak dapat disimpan di perangkat ini');
-    return null;
-  }
-  if (delta > 0) navigator.vibrate?.(count >= target ? [30, 60, 30] : 10);
-  updateAlmatsuratCounters();
-  return count;
-}
-
-function firstUnfinishedAlmatsurat(fromIndex = 0) {
-  const progress = almatsuratProgress();
-  const order = almatsuratOrder();
-  for (let step = 0; step < order.length; step += 1) {
-    const index = (fromIndex + step) % order.length;
-    if (almatsuratCount(progress, order[index]) < almatsuratTarget(order[index])) return index;
-  }
-  return -1;
-}
-
-// Gulir ke kartu tanpa tertutup bilah progres yang menempel di atas.
-function scrollToAlmatsuratCard(id, smooth = true) {
-  const card = document.querySelector(`#almatsurat-list [data-dhikr-card="${id}"]`);
-  if (!card) return;
-  const panel = document.querySelector('#almatsurat-progress');
-  const offset = (panel ? panel.getBoundingClientRect().height : 0) + 90;
-  window.scrollTo({ top: card.getBoundingClientRect().top + window.scrollY - offset, behavior: smooth ? 'smooth' : 'auto' });
-}
-
-function almatsuratQuranEntry(id) {
-  return { id, ...ALMATSURAT_QURAN[id] };
-}
-
-function almatsuratQuranPlaceholder(entry, index) {
-  return `<article class="almatsurat-card" data-dhikr-card="${entry.id}" aria-busy="true">
-    <header class="almatsurat-card-head"><span class="dhikr-number">${index + 1}</span><div><h3>${escapeHtml(entry.title)}</h3><span>QS. ${escapeHtml(entry.title)} ${entry.start}–${entry.end}</span></div><span class="dhikr-repeat">${entry.count}×</span></header>
-    <p class="almatsurat-loading"><span class="spinner" aria-hidden="true"></span>Memuat teks Al-Qur’an…</p>
-  </article>`;
-}
-
-async function loadAlmatsuratChapter(surahNumber) {
-  if (!almatsuratChapterCache.has(surahNumber)) {
-    const request = getJson(`${API_ID}/surat/${surahNumber}`)
-      .then((result) => {
-        if (!Array.isArray(result?.data?.ayat)) throw new Error('Format data surah tidak sesuai.');
-        return result.data.ayat;
-      })
-      .catch((error) => {
-        almatsuratChapterCache.delete(surahNumber);
-        throw error;
-      });
-    almatsuratChapterCache.set(surahNumber, request);
-  }
-  return almatsuratChapterCache.get(surahNumber);
-}
-
-async function loadAlmatsuratEnglishChapter(surahNumber) {
-  if (!almatsuratEnglishChapterCache.has(surahNumber)) {
-    const request = getJson(`${API_EN}/surah/${surahNumber}/en.pickthall`)
-      .then((result) => {
-        const ayat = result?.data?.ayahs;
-        if (!Array.isArray(ayat) || ayat.some((ayah) => !ayah.text || !Number.isInteger(ayah.numberInSurah))) {
-          throw new Error('Format terjemahan Inggris tidak sesuai.');
-        }
-        return ayat;
-      })
-      .catch((error) => {
-        almatsuratEnglishChapterCache.delete(surahNumber);
-        throw error;
-      });
-    almatsuratEnglishChapterCache.set(surahNumber, request);
-  }
-  return almatsuratEnglishChapterCache.get(surahNumber);
-}
-
-async function loadAlmatsuratQuranEntry(id, index, token) {
-  const entry = almatsuratQuranEntry(id);
-  const list = document.querySelector('#almatsurat-list');
-  const card = list?.querySelector(`[data-dhikr-card="${id}"]`);
-  if (!card) return;
-  try {
-    const ayat = await loadAlmatsuratChapter(entry.surahNumber ?? entry.surah);
-    const verses = ayat.filter((ayah) => ayah.nomorAyat >= entry.start && ayah.nomorAyat <= entry.end);
-    if (verses.length !== entry.end - entry.start + 1 || verses.some((ayah) => !ayah.teksArab || !ayah.teksLatin || !ayah.teksIndonesia)) {
-      throw new Error('Sebagian ayat, transliterasi, atau terjemahan belum tersedia.');
-    }
-    if (token !== almatsuratRenderToken || !card.isConnected) return;
-    let englishText = '';
-    if (preferences.almatsuratDisplay.includes('english')) {
-      try {
-        const englishAyat = await loadAlmatsuratEnglishChapter(entry.surahNumber ?? entry.surah);
-        const englishVerses = englishAyat.filter((ayah) => ayah.numberInSurah >= entry.start && ayah.numberInSurah <= entry.end);
-        if (englishVerses.length !== entry.end - entry.start + 1) throw new Error('Jumlah ayat terjemahan Inggris tidak cocok.');
-        englishText = englishVerses.map((ayah) => ayah.text).join(' ');
-      } catch {
-        englishText = 'Terjemahan Inggris tidak dapat dimuat. Matikan lalu aktifkan kembali pilihan Inggris untuk mencoba lagi.';
-      }
-    }
-    if (token !== almatsuratRenderToken || !card.isConnected) return;
-    const basmalaArabic = entry.basmala ? `<span class="dhikr-basmala">${escapeHtml(BASMALAH_TEXT.kemenag)}</span>` : '';
-    const basmalaLatin = entry.basmala ? 'Bismillāhir-raḥmānir-raḥīm. ' : '';
-    const basmalaMeaning = entry.basmala ? 'Dengan nama Allah, Yang Maha Pengasih lagi Maha Penyayang. ' : '';
-    const basmalaEnglish = entry.basmala ? 'In the name of Allah, the Beneficent, the Merciful. ' : '';
-    const arabic = `${basmalaArabic}${verses.map((ayah) => `${escapeHtml(ayah.teksArab)} <span class="dhikr-ayah-number">(${toArabicNumerals(ayah.nomorAyat)})</span>`).join(' ')}`;
-    const latin = `${basmalaLatin}${verses.map((ayah) => ayah.teksLatin).join(' ')}`;
-    const meaning = `${basmalaMeaning}${verses.map((ayah) => ayah.teksIndonesia).join(' ')}`;
-    card.outerHTML = almatsuratCardMarkup(entry, index, {
-      arabic,
-      latin,
-      meaning,
-      english: `${basmalaEnglish}${englishText}`,
-      subtitle: `QS. ${entry.title} ${entry.start}–${entry.end}`,
-      reference: 'Teks Al-Qur’an · EQuran.id',
-    });
-    updateAlmatsuratCounters();
-  } catch (error) {
-    if (token !== almatsuratRenderToken || !card.isConnected) return;
-    card.innerHTML = `<p class="almatsurat-error">Bacaan belum dapat dimuat: ${escapeHtml(error.message)} <button type="button" class="text-button" data-almatsurat-retry="${id}" data-almatsurat-index="${index}">Coba lagi</button></p>`;
-    card.removeAttribute('aria-busy');
-  }
-}
-
-// Susunan bacaan untuk versi dan waktu terpilih; bacaan dengan `period` hanya tampil pada waktu itu.
-function almatsuratOrderFor(version, period) {
-  return (ALMATSURAT_ORDER[version] ?? []).filter((id) => {
-    const only = (ALMATSURAT_QURAN[id] ?? ALMATSURAT_DHIKR[id])?.period;
-    return !only || only === period;
-  });
-}
-
-function almatsuratOrder() {
-  return almatsuratOrderFor(almatsuratVersion, almatsuratPeriod);
-}
-
-// resume: buka di bacaan pertama yang belum selesai (saat halaman dibuka atau waktu/versi diganti).
-function drawAlmatsurat({ resume = false } = {}) {
-  const list = document.querySelector('#almatsurat-list');
-  if (!list) return;
-  if (!almatsuratLoaded) {
-    list.setAttribute('aria-busy', 'true');
-    list.innerHTML = '<div class="empty-state">Memuat bacaan…</div>';
-    loadAlmatsuratData().then(() => drawAlmatsurat({ resume })).catch(() => {
-      list.removeAttribute('aria-busy');
-      list.innerHTML = '<div class="empty-state">Bacaan gagal dimuat. Periksa koneksi lalu buka tab ini lagi.</div>';
-    });
-    return;
-  }
-  almatsuratHousekeeping();
-  if (!almatsuratPeriodChosen) almatsuratPeriod = autoAlmatsuratPeriod();
-  const token = ++almatsuratRenderToken;
-  const order = almatsuratOrder();
-  applyAlmatsuratDisplay();
-  document.querySelectorAll('[data-almatsurat-period]').forEach((button) => {
-    const selected = button.dataset.almatsuratPeriod === almatsuratPeriod;
-    button.classList.toggle('active', selected);
-    button.setAttribute('aria-pressed', String(selected));
-  });
-  document.querySelectorAll('[data-almatsurat-version]').forEach((button) => {
-    const selected = button.dataset.almatsuratVersion === almatsuratVersion;
-    button.classList.toggle('active', selected);
-    button.setAttribute('aria-pressed', String(selected));
-  });
-  list.setAttribute('aria-busy', 'true');
-  list.innerHTML = order.map((id, index) => {
-    if (ALMATSURAT_QURAN[id]) return almatsuratQuranPlaceholder(almatsuratQuranEntry(id), index);
-    const periodText = (value) => typeof value === 'string' ? value : value[almatsuratPeriod];
-    const entry = { id, ...ALMATSURAT_DHIKR[id] };
-    entry.title = periodText(entry.title);
-    return almatsuratCardMarkup(entry, index, {
-      arabic: escapeHtml(periodText(entry.arabic)),
-      latin: periodText(entry.latin),
-      meaning: periodText(entry.meaning),
-      english: periodText(entry.english),
-      reference: entry.reference ?? 'Susunan Al-Ma’tsūrāt',
-      note: entry.note,
-    });
-  }).join('');
-  updateAlmatsuratCounters();
-  // Lanjutkan dari bacaan pertama yang belum selesai. Kartu ayat dimuat menyusul dan mengubah tinggi
-  // halaman, jadi posisinya dirapikan lagi setelah selesai dimuat, selama pengguna belum menggulir sendiri.
-  const resumeIndex = resume ? firstUnfinishedAlmatsurat() : -1;
-  let userScrolled = false;
-  const markScrolled = () => { userScrolled = true; };
-  if (resumeIndex > 0) {
-    ['wheel', 'touchstart', 'keydown'].forEach((type) => window.addEventListener(type, markScrolled, { once: true, passive: true }));
-    requestAnimationFrame(() => scrollToAlmatsuratCard(order[resumeIndex]));
-    showToast(`Melanjutkan dari bacaan ke-${resumeIndex + 1}`);
-  }
-  Promise.all(order.filter((id) => ALMATSURAT_QURAN[id])
-    .map((id) => loadAlmatsuratQuranEntry(id, order.indexOf(id), token)))
-    .finally(() => {
-      if (token !== almatsuratRenderToken) return;
-      list.removeAttribute('aria-busy');
-      if (resumeIndex > 0) {
-        if (!userScrolled) scrollToAlmatsuratCard(order[resumeIndex], false);
-        ['wheel', 'touchstart', 'keydown'].forEach((type) => window.removeEventListener(type, markScrolled));
-      }
-    });
-}
-
-function updateAlmatsuratUrl() {
-  const url = new URL(location.href);
-  url.searchParams.set('kategori', 'almatsurat');
-  url.searchParams.set('versi', almatsuratVersion);
-  // Waktu hanya ditulis di alamat bila dipilih sendiri, agar memuat ulang tetap memakai waktu otomatis.
-  if (almatsuratPeriodChosen) url.searchParams.set('waktu', almatsuratPeriod);
-  else url.searchParams.delete('waktu');
-  history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
-}
-
-function bindAlmatsuratControls() {
-  document.querySelectorAll('[data-almatsurat-period]').forEach((button) => button.addEventListener('click', () => {
-    almatsuratPeriod = button.dataset.almatsuratPeriod;
-    almatsuratPeriodChosen = true;
-    updateAlmatsuratUrl();
-    drawAlmatsurat({ resume: true });
-  }));
-  document.querySelectorAll('[data-almatsurat-version]').forEach((button) => button.addEventListener('click', () => {
-    almatsuratVersion = button.dataset.almatsuratVersion;
-    updateAlmatsuratUrl();
-    drawAlmatsurat({ resume: true });
-  }));
-  document.querySelectorAll('[data-almatsurat-display]').forEach((button) => button.addEventListener('click', () => {
-    const field = button.dataset.almatsuratDisplay;
-    const selected = new Set(preferences.almatsuratDisplay);
-    if (selected.has(field)) {
-      if (selected.size === 1) {
-        showToast('Pilih setidaknya satu jenis teks');
-        return;
-      }
-      selected.delete(field);
-    } else {
-      selected.add(field);
-    }
-    preferences.almatsuratDisplay = ALMATSURAT_DISPLAY_FIELDS.filter((item) => selected.has(item));
-    savePreferences();
-    // Jaga bacaan yang sedang dilihat tetap di tempatnya saat teks disembunyikan/ditampilkan.
-    const anchor = [...document.querySelectorAll('#almatsurat-list .almatsurat-card')].find((card) => card.getBoundingClientRect().bottom > window.innerHeight / 3);
-    const anchorId = anchor?.dataset.dhikrCard;
-    const anchorTop = anchor?.getBoundingClientRect().top;
-    // Terjemahan Inggris ayat baru dimuat saat dipilih; pilihan lain cukup disembunyikan/ditampilkan.
-    if (field === 'english' && selected.has('english')) drawAlmatsurat();
-    else applyAlmatsuratDisplay();
-    const moved = anchorId && document.querySelector(`#almatsurat-list [data-dhikr-card="${anchorId}"]`);
-    if (moved) window.scrollBy(0, moved.getBoundingClientRect().top - anchorTop);
-  }));
-  document.querySelector('#almatsurat-list')?.addEventListener('click', (event) => {
-    const counter = event.target.closest('[data-almatsurat-count]');
-    if (counter) {
-      const id = counter.dataset.almatsuratCount;
-      const count = changeAlmatsuratCount(id, 1);
-      // Bacaan selesai: arahkan ke bacaan berikutnya yang belum selesai bila belum terlihat.
-      if (count !== null && count >= almatsuratTarget(id)) {
-        const order = almatsuratOrder();
-        const next = firstUnfinishedAlmatsurat(order.indexOf(id) + 1);
-        const nextCard = next >= 0 ? document.querySelector(`#almatsurat-list [data-dhikr-card="${order[next]}"]`) : null;
-        const rect = nextCard?.getBoundingClientRect();
-        if (rect && (rect.top > window.innerHeight * 0.6 || rect.bottom < 0)) {
-          setTimeout(() => scrollToAlmatsuratCard(order[next]), 450);
-        }
-      }
-      return;
-    }
-    const undo = event.target.closest('[data-almatsurat-undo]');
-    if (undo) {
-      changeAlmatsuratCount(undo.dataset.almatsuratUndo, -1);
-      return;
-    }
-    const retry = event.target.closest('[data-almatsurat-retry]');
-    if (retry) loadAlmatsuratQuranEntry(retry.dataset.almatsuratRetry, Number(retry.dataset.almatsuratIndex), almatsuratRenderToken);
-  });
-  // Panel "Tampilan": dibuka dari tombol di atas halaman atau dari bilah progres yang menempel.
-  const sheet = document.querySelector('#almatsurat-sheet');
-  if (sheet) {
-    document.querySelectorAll('[data-almatsurat-sheet-open]').forEach((button) => button.addEventListener('click', () => {
-      // Penggeser ukuran huruf mungkin sudah diubah di tempat lain (mis. Pengaturan).
-      sheet.querySelectorAll('[data-text-size]').forEach((input) => { input.value = String(preferences[input.dataset.textSize]); });
-      sheet.querySelectorAll('[data-text-size-value]').forEach((output) => { output.textContent = textSizeValueText(output.dataset.textSizeValue); });
-      openDialog(sheet);
-    }));
-    sheet.querySelector('[data-almatsurat-sheet-close]').addEventListener('click', () => closeDialog(sheet));
-    closeOnBackdrop(sheet);
-  }
-  document.querySelector('[data-almatsurat-reset]')?.addEventListener('click', () => {
-    if (sheet) closeDialog(sheet);
-    const key = almatsuratStorageKey();
-    try {
-      const before = localStorage.getItem(key);
-      localStorage.removeItem(key);
-      updateAlmatsuratCounters();
-      showToast('Hitungan dzikir direset', before === null ? null : {
-        label: 'Batalkan',
-        run: () => {
-          localStorage.setItem(key, before);
-          updateAlmatsuratCounters();
-          showToast('Hitungan dikembalikan');
-        },
-      });
-    } catch {
-      showToast('Hitungan tidak dapat direset di perangkat ini');
-    }
-  });
-  bindDhikrFocus();
-}
-
-/* ---------- Mode fokus dzikir ----------
-   Satu bacaan per layar; ketuk teks atau tombol bulat untuk menghitung. Saat hitungan penuh,
-   otomatis pindah ke bacaan berikutnya yang belum selesai. Isi bacaan disalin dari kartu di daftar,
-   sehingga pilihan teks (Arab/Latin/Indonesia/Inggris) dan ukuran huruf ikut berlaku. */
-// Panel Tampilan Al-Ma'tsurat (dari bawah layar): bisa dibuka dari atas halaman maupun dari bilah
-// progres yang menempel saat menggulir.
-function almatsuratSheetMarkup() {
-  return `<dialog id="almatsurat-sheet" class="sheet" aria-labelledby="almatsurat-sheet-title">
-    <div class="sheet-head"><div><span class="eyebrow">AL-MA’TSURAT</span><h2 id="almatsurat-sheet-title">Tampilan</h2></div><button type="button" class="icon-button" data-almatsurat-sheet-close aria-label="Tutup">${icon('close')}</button></div>
-    <section class="sheet-section"><h3>Teks yang ditampilkan</h3>
-      <div class="almatsurat-display-list" role="group" aria-label="Pilih kombinasi teks">
-        ${ALMATSURAT_DISPLAY_FIELDS.map((field) => `<button type="button" class="almatsurat-choice ${preferences.almatsuratDisplay.includes(field) ? 'active' : ''}" data-almatsurat-display="${field}" aria-pressed="${preferences.almatsuratDisplay.includes(field)}">${ALMATSURAT_DISPLAY_LABELS[field]}</button>`).join('')}
-      </div>
-    </section>
-    <section class="sheet-section"><h3>Ukuran huruf</h3>
-      ${textSizeControlsMarkup()}
-      <small class="sheet-note">Berlaku juga untuk halaman Al-Qur’an dan Hadis.</small>
-    </section>
-    <section class="sheet-section"><h3>Hitungan</h3>
-      <button type="button" class="almatsurat-reset" data-almatsurat-reset>${icon('trash')}Reset hitungan hari ini</button>
-    </section>
-  </dialog>`;
-}
-
-function dhikrFocusMarkup() {
-  return `<dialog class="dhikr-focus" id="dhikr-focus" aria-labelledby="dhikr-focus-title">
-    <div class="dhikr-focus-top">
-      <button type="button" class="icon-button" data-focus-close aria-label="Tutup mode fokus" title="Tutup">${icon('close')}</button>
-      <div class="dhikr-focus-meta"><span data-focus-position></span><strong id="dhikr-focus-title" data-focus-title></strong></div>
-      <span class="dhikr-repeat" data-focus-repeat></span>
-    </div>
-    <div class="dhikr-focus-progress" aria-hidden="true"><i></i></div>
-    <div class="dhikr-focus-body" data-focus-body></div>
-    <div class="dhikr-focus-bar">
-      <div class="dhikr-focus-side">
-        <button type="button" class="dhikr-focus-nav" data-focus-step="-1" aria-label="Bacaan sebelumnya" title="Bacaan sebelumnya">${icon('chevronLeft')}</button>
-        <button type="button" class="dhikr-focus-minus" data-focus-minus aria-label="Kurangi satu hitungan" title="Kurangi satu hitungan">−1</button>
-      </div>
-      <button type="button" class="dhikr-focus-count" data-focus-count></button>
-      <div class="dhikr-focus-side end">
-        <button type="button" class="dhikr-focus-nav" data-focus-step="1" aria-label="Bacaan berikutnya" title="Bacaan berikutnya">${icon('chevronRight')}</button>
-      </div>
-    </div>
-    <p class="dhikr-focus-hint">Ketuk teks atau tombol bulat untuk menghitung</p>
-  </dialog>`;
-}
-
-function renderDhikrFocus() {
-  const dialog = document.querySelector('#dhikr-focus');
-  if (!dialog) return;
-  const order = almatsuratOrder();
-  dhikrFocus.index = Math.min(Math.max(dhikrFocus.index, 0), order.length - 1);
-  const id = order[dhikrFocus.index];
-  const progress = almatsuratProgress();
-  const target = almatsuratTarget(id);
-  const count = almatsuratCount(progress, id);
-  const complete = count >= target;
-  const doneTotal = order.filter((item) => almatsuratCount(progress, item) >= almatsuratTarget(item)).length;
-  const card = document.querySelector(`#almatsurat-list [data-dhikr-card="${id}"]`);
-  const loading = !card || card.getAttribute('aria-busy') === 'true';
-  const title = card?.querySelector('h3')?.textContent ?? '';
-
-  dialog.querySelector('[data-focus-position]').textContent = `Bacaan ${dhikrFocus.index + 1} dari ${order.length} · ${almatsuratPeriodLabel()}`;
-  dialog.querySelector('[data-focus-title]').textContent = dhikrFocus.finished ? 'Alhamdulillah' : title;
-  dialog.querySelector('[data-focus-repeat]').textContent = dhikrFocus.finished ? '' : `${target}×`;
-  dialog.querySelector('.dhikr-focus-progress i').style.width = `${(doneTotal / order.length) * 100}%`;
-  dialog.classList.toggle('is-finished', dhikrFocus.finished);
-  dialog.classList.toggle('is-complete', complete);
-
-  const body = dialog.querySelector('[data-focus-body]');
-  if (dhikrFocus.finished) {
-    const { streak } = almatsuratStreak(almatsuratPeriod);
-    body.innerHTML = `<div class="dhikr-focus-done">${icon('check')}<h3>Dzikir ${almatsuratPeriod} selesai</h3><p>Semua ${order.length} bacaan Al-Ma’tsurat ${almatsuratVersion === 'sughra' ? 'Sugra' : 'Kubra'} hari ini sudah dibaca.${streak > 1 ? ` ${streak} hari berturut-turut.` : ''} Semoga Allah menerima.</p><button type="button" class="primary-button" data-focus-close>Selesai</button></div>`;
-    dhikrFocus.renderedId = null;
-  } else if (dhikrFocus.renderedId !== id || dhikrFocus.renderedLoading !== loading || dhikrFocus.renderedCard !== card) {
-    // Isi hanya diganti saat pindah bacaan atau selesai dimuat, agar posisi gulir teks panjang tidak hilang.
-    if (loading) {
-      body.innerHTML = '<p class="almatsurat-loading"><span class="spinner" aria-hidden="true"></span>Memuat teks Al-Qur’an…</p>';
-    } else {
-      body.replaceChildren(...[...card.querySelectorAll('.dhikr-arabic, .dhikr-latin, .dhikr-meaning, .dhikr-english, .dhikr-note, .almatsurat-error')].map((node) => node.cloneNode(true)));
-    }
-    body.scrollTop = 0;
-    dhikrFocus.renderedId = id;
-    dhikrFocus.renderedLoading = loading;
-    dhikrFocus.renderedCard = card;
-  }
-
-  const countButton = dialog.querySelector('[data-focus-count]');
-  countButton.innerHTML = complete ? `${icon('check')}<small>Selesai</small>` : `<b>${count}</b><small>dari ${target}</small>`;
-  countButton.style.setProperty('--p', String(Math.round((count / target) * 100)));
-  countButton.classList.toggle('complete', complete);
-  countButton.setAttribute('aria-label', complete ? `${title} selesai. Ketuk untuk bacaan berikutnya` : `Hitung ${title}: ${count} dari ${target}`);
-  dialog.querySelector('[data-focus-minus]').disabled = count === 0 || dhikrFocus.finished;
-  dialog.querySelector('[data-focus-step="-1"]').disabled = dhikrFocus.index === 0 && !dhikrFocus.finished;
-  dialog.querySelector('[data-focus-step="1"]').disabled = dhikrFocus.index === order.length - 1 || dhikrFocus.finished;
-}
-
-function goDhikrFocus(index, { finished = false } = {}) {
-  clearTimeout(dhikrFocus.advanceTimer);
-  dhikrFocus.index = index;
-  dhikrFocus.finished = finished;
-  renderDhikrFocus();
-}
-
-// Ke bacaan berikutnya yang belum selesai; bila semua selesai, tampilkan layar penutup.
-function advanceDhikrFocus() {
-  const next = firstUnfinishedAlmatsurat(dhikrFocus.index + 1);
-  if (next < 0) goDhikrFocus(dhikrFocus.index, { finished: true });
-  else goDhikrFocus(next);
-}
-
-function countDhikrFocus() {
-  if (dhikrFocus.finished) return;
-  const id = almatsuratOrder()[dhikrFocus.index];
-  const target = almatsuratTarget(id);
-  if (almatsuratCount(almatsuratProgress(), id) >= target) {
-    advanceDhikrFocus();
-    return;
-  }
-  const count = changeAlmatsuratCount(id, 1);
-  const button = document.querySelector('[data-focus-count]');
-  button?.classList.remove('pulse');
-  void button?.offsetWidth; // mulai ulang animasi denyut
-  button?.classList.add('pulse');
-  if (count !== null && count >= target) {
-    clearTimeout(dhikrFocus.advanceTimer);
-    dhikrFocus.advanceTimer = setTimeout(advanceDhikrFocus, 700);
-  }
-}
-
-// Layar tetap menyala selama mode fokus (bila didukung browser).
-async function keepScreenOn(enabled) {
-  try {
-    if (enabled && 'wakeLock' in navigator && !dhikrFocus.wakeLock) {
-      dhikrFocus.wakeLock = await navigator.wakeLock.request('screen');
-      dhikrFocus.wakeLock.addEventListener('release', () => { dhikrFocus.wakeLock = null; });
-    } else if (!enabled && dhikrFocus.wakeLock) {
-      await dhikrFocus.wakeLock.release();
-      dhikrFocus.wakeLock = null;
-    }
-  } catch { /* tidak didukung atau ditolak: abaikan */ }
-}
-
-document.addEventListener('visibilitychange', () => {
-  if (dhikrFocus.open && document.visibilityState === 'visible') keepScreenOn(true);
-});
-
-function openDhikrFocus() {
-  const dialog = document.querySelector('#dhikr-focus');
-  if (!dialog || !almatsuratLoaded) return;
-  const start = firstUnfinishedAlmatsurat();
-  dhikrFocus.open = true;
-  dhikrFocus.renderedId = null;
-  goDhikrFocus(start < 0 ? 0 : start, { finished: start < 0 });
-  openDialog(dialog);
-  dialog.querySelector('[data-focus-count]')?.focus({ preventScroll: true });
-  keepScreenOn(true);
-}
-
-function bindDhikrFocus() {
-  const dialog = document.querySelector('#dhikr-focus');
-  if (!dialog) return;
-  document.querySelector('[data-focus-open]')?.addEventListener('click', openDhikrFocus);
-  dialog.addEventListener('close', () => {
-    dhikrFocus.open = false;
-    clearTimeout(dhikrFocus.advanceTimer);
-    keepScreenOn(false);
-    // Kembali ke daftar di bacaan yang terakhir dibuka di mode fokus.
-    const id = almatsuratOrder()[dhikrFocus.index];
-    if (id && !dhikrFocus.finished) scrollToAlmatsuratCard(id, false);
-  });
-  dialog.addEventListener('click', (event) => {
-    if (event.target.closest('[data-focus-close]')) {
-      closeDialog(dialog);
-      return;
-    }
-    const step = event.target.closest('[data-focus-step]');
-    if (step) {
-      const index = dhikrFocus.finished ? dhikrFocus.index : dhikrFocus.index + Number(step.dataset.focusStep);
-      goDhikrFocus(Math.min(Math.max(index, 0), almatsuratOrder().length - 1));
-      return;
-    }
-    const retry = event.target.closest('[data-almatsurat-retry]');
-    if (retry) {
-      loadAlmatsuratQuranEntry(retry.dataset.almatsuratRetry, Number(retry.dataset.almatsuratIndex), almatsuratRenderToken);
-      return;
-    }
-    if (event.target.closest('[data-focus-minus]')) {
-      clearTimeout(dhikrFocus.advanceTimer);
-      changeAlmatsuratCount(almatsuratOrder()[dhikrFocus.index], -1);
-      return;
-    }
-    if (event.target.closest('[data-focus-count]')) {
-      countDhikrFocus();
-      return;
-    }
-    // Ketukan pada teks ikut menghitung, kecuali saat memilih teks atau mengetuk tombol/tautan.
-    if (event.target.closest('[data-focus-body]') && !event.target.closest('button, a') && !window.getSelection()?.toString()) {
-      countDhikrFocus();
-    }
-  });
-  dialog.addEventListener('keydown', (event) => {
-    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
-      event.preventDefault();
-      const delta = event.key === 'ArrowRight' ? 1 : -1;
-      goDhikrFocus(Math.min(Math.max(dhikrFocus.index + delta, 0), almatsuratOrder().length - 1));
-    } else if ((event.key === ' ' || event.key === 'Enter') && !event.target.closest('button')) {
-      event.preventDefault();
-      countDhikrFocus();
-    }
-  });
-}
-
-function applyAlmatsuratDisplay() {
-  const catalog = document.querySelector('#almatsurat-catalog');
-  if (!catalog) return;
-  for (const field of ALMATSURAT_DISPLAY_FIELDS) {
-    catalog.classList.toggle(`hide-dhikr-${field}`, !preferences.almatsuratDisplay.includes(field));
-  }
-  document.querySelectorAll('[data-almatsurat-display]').forEach((button) => {
-    const selected = preferences.almatsuratDisplay.includes(button.dataset.almatsuratDisplay);
-    button.classList.toggle('active', selected);
-    button.setAttribute('aria-pressed', String(selected));
-  });
-}
 
 // Data sudah ada di dalam aplikasi: cukup pasang aksi dan gambar daftarnya.
 function loadAsmaulHusna() {
@@ -3854,7 +2449,7 @@ function verseMarkup(verse, english, isLastRead = false, synchronizedWords = nul
     <div class="verse-heading">${verseBadgeMarkup(index)}${verseActionsMarkup({
       playAttr: `data-play-ayah="${index}"`, bookmarkAttr: `data-bookmark="${index}"`, shareAttr: `data-share-ayah="${index}"`, label: `ayat ${index}`, isLastRead, saveRef: [currentSurah.nomor, index],
     })}</div>
-    <p class="arabic-text" lang="ar" dir="rtl">${withAyahEnd(arabic, index)}</p>
+    <p class="arabic-text" lang="ar" dir="rtl">${readableArabic(withAyahEnd(arabic, index), arabic)}</p>
     ${preferences.latin ? `<p class="latin-text">${escapeHtml(verse.teksLatin)}</p>` : ''}
     ${translationsMarkup(verse.teksIndonesia, english?.text)}
     <div class="tafsir" id="tafsir-${index}"><button type="button" class="tafsir-toggle" data-tafsir="${index}" aria-expanded="false">${icon('book')}<span>Tafsir</span>${icon('chevronDown')}</button><div class="tafsir-copy" hidden></div></div>
@@ -3868,7 +2463,7 @@ function mushafVerseMarkup(index, arabic, id = `ayah-${index}`, juzIndex = null)
     : `<button type="button" class="${ornClass}" data-play-ayah="${index}" aria-label="Putar ayat ${index}" title="Putar ayat ${index}">${toArabicNumerals(index)}</button>`;
   const dataAyah = juzIndex !== null ? `data-juz-ayah="${juzIndex}"` : `data-ayah="${index}"`;
   const juzClass = juzIndex !== null ? ' juz-verse' : '';
-  return `<article class="verse mushaf-verse${juzClass}" ${dataAyah} id="${escapeHtml(id)}"><p class="arabic-text" lang="ar" dir="rtl">${arabic}\u2060${ayahNumber}</p></article>`;
+  return `<article class="verse mushaf-verse${juzClass}" ${dataAyah} id="${escapeHtml(id)}"><p class="arabic-text" lang="ar" dir="rtl">${readableArabic(arabic)}\u2060${ayahNumber}</p></article>`;
 }
 
 /* ---------- Mushaf per halaman (seperti Al-Qur'an cetak) ---------- */
@@ -3982,7 +2577,7 @@ function mountMushaf(targetKey) {
     wrap.closest('.reader-page')?.classList.add('has-book');
     wrap.innerHTML = mushafBookMarkup(layout.pages, {
       surahInfo: layout.surahInfo,
-      wordHtml: (text, word) => (preferences.tajwid ? tajwidWordHtml(text, word) : escapeHtml(text)),
+      wordHtml: (text, word) => (preferences.tajwid ? readableArabic(tajwidWordHtml(text, word)) : escapeHtml(text)),
       endAttrs: (word) => {
         if (currentSurah) return word.surah === currentSurah.nomor ? 'data-mark-ayah' : null;
         return juzIndexByKey.has(word.key) ? 'data-mark-ayah' : null;
@@ -4423,11 +3018,12 @@ function drawJuz(scrollToIndex = null) {
     }
     const label = `${ayah.surahName} ayat ${ayah.numberInSurah}`;
     const isLastRead = index === lastReadIndex;
+    const arabicHtml = arabicMarkup(quranText(ayah.surah.number, ayah.numberInSurah, ayah.text), `${ayah.surah.number}:${ayah.numberInSurah}`);
     return `${chapterHeading}${chapterBismillah}<article class="juz-verse verse ${isLastRead ? 'last-read' : ''}" data-juz-ayah="${index}" id="juz-ayah-${ayah.number}">
       <div class="verse-heading">${verseBadgeMarkup(ayah.numberInSurah, ayah.surahName)}${verseActionsMarkup({
         playAttr: `data-play-juz-ayah="${index}"`, bookmarkAttr: `data-juz-bookmark="${index}"`, shareAttr: `data-share-juz-ayah="${index}"`, label: escapeHtml(label), isLastRead, saveRef: [ayah.surah.number, ayah.numberInSurah],
       })}</div>
-      <p class="arabic-text" lang="ar" dir="rtl">${withAyahEnd(arabicMarkup(quranText(ayah.surah.number, ayah.numberInSurah, ayah.text), `${ayah.surah.number}:${ayah.numberInSurah}`), ayah.numberInSurah)}</p>
+      <p class="arabic-text" lang="ar" dir="rtl">${readableArabic(withAyahEnd(arabicHtml, ayah.numberInSurah), arabicHtml)}</p>
       ${preferences.latin ? `<p class="latin-text">${escapeHtml(ayah.latin || '')}</p>` : ''}
       ${translationsMarkup(indonesian[index].text, english[index].text, 'juz-translations')}
     </article>`;
@@ -4805,6 +3401,18 @@ function keepArabicJoining(html) {
     right.textContent = `\u200D${right.textContent}`;
   }
   return box.innerHTML;
+}
+
+// Pembaca layar: teks Arab berwarna tajwid (atau dengan penanda kata) terpecah menjadi banyak potongan,
+// ditambah karakter penyambung tak terlihat, sehingga dibacakan tersendat. Bila tampilannya terpecah,
+// pembaca layar mendapat teks utuh yang sama, sedangkan potongan berwarnanya disembunyikan darinya.
+// source: HTML ayat sebelum nomor ayat ditambahkan (nomor ayat sudah dibacakan di kepala ayat).
+function readableArabic(html, source = html) {
+  if (!source.includes('<')) return html;
+  const box = document.createElement('span');
+  box.innerHTML = source;
+  const plain = box.textContent.replace(/\u200D/g, '').replace(/\s+/g, ' ').trim();
+  return `<span class="sr-arabic">${escapeHtml(plain)}</span><span aria-hidden="true">${html}</span>`;
 }
 
 const TAFSIR_KINDS = {
@@ -5741,3 +4349,11 @@ syncMutabaahBadge();
 scheduleInstallBanner();
 // Hari berganti atau isian diubah di jendela lain: perbarui pengingat saat aplikasi dibuka lagi.
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshMutabaahReminder(); });
+
+// Dipakai modul tampilan yang dimuat terpisah (Al-Ma'tsurat, Arba'in, jadwal shalat).
+export {
+  ALMATSURAT_DISPLAY_FIELDS, ALMATSURAT_DISPLAY_LABELS, API_EN, API_ID, BASMALAH_TEXT, closeDialog,
+  closeOnBackdrop, escapeHtml, getJson, loadPrayerModule, openDialog, prayerModule,
+  preferences, readJson, savePreferences, showToast, textSizeControlsMarkup, textSizeValueText,
+  toArabicNumerals,
+};

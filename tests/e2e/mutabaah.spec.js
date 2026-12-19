@@ -56,6 +56,8 @@ test.describe('Mutabaah Yaumiyah', () => {
     const card = page.locator('.mutabaah-home');
     await expect(card).toHaveClass(/is-reminder/);
     await expect(card).toContainText('Mutabaah hari ini belum diisi');
+    // Sudah dipakai: kartunya naik ke bawah jadwal shalat, tidak lagi di dasar beranda.
+    await expect(page.locator('#prayer-times + .mutabaah-home')).toHaveCount(1);
     await expect.poll(() => page.evaluate(() => window.__badge.at(-1))).toBe('set');
 
     // Dibuka lewat alamat kartu, bukan klik: klik memicu transisi tampilan antarhalaman, dan Chromium
@@ -67,6 +69,25 @@ test.describe('Mutabaah Yaumiyah', () => {
     await expect.poll(() => page.evaluate(() => window.__badge.at(-1))).toBe('clear');
     await openApp(page);
     await expect(page.locator('.mutabaah-home')).not.toHaveClass(/is-reminder/);
+  });
+});
+
+test.describe('Navigasi bawah', () => {
+  test('memuat Mutabaah dan semua tulisannya utuh di layar sempit', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'Hanya di HP');
+    for (const width of [360, 412]) {
+      await page.setViewportSize({ width, height: 760 });
+      await openApp(page);
+      const nav = page.locator('nav.bottom-nav');
+      await expect(nav.locator('button')).toHaveCount(7);
+      const cut = await nav.locator('button span').evaluateAll((labels) => labels
+        .filter((label) => label.scrollWidth > label.clientWidth).map((label) => label.textContent));
+      expect(cut, `tulisan terpotong di lebar ${width}px`).toEqual([]);
+    }
+    await page.locator('nav.bottom-nav [data-nav="mutabaah"]').click();
+    await expect(page.locator('#mutabaah-catalog')).toBeVisible();
+    await expect(page.locator('nav.bottom-nav [data-nav="mutabaah"]')).toHaveAttribute('aria-current', 'page');
+    await expect(page).toHaveURL(/kategori=mutabaah/);
   });
 });
 
