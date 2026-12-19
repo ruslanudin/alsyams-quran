@@ -47,15 +47,15 @@ const ITEM_BY_ID = new Map(ITEMS.map((item) => [item.id, item]));
 // Peran hanya menentukan susunan awal dan sebutan pada lembar cetak; semuanya bisa diubah di Atur.
 export const ROLES = {
   santri: {
-    label: 'Santri', nameLabel: 'Nama santri', groupLabel: 'Kelas / kamar', mentorLabel: 'Musyrif/ah',
+    label: 'Santri', nameLabel: 'Nama santri', groupLabel: 'Kelas / hujroh', mentorLabel: 'Musyrif/ah', institutionLabel: 'Asal pesantren',
     off: [], paraf: true, parafLabel: 'Orang tua / wali',
   },
   asatidz: {
-    label: 'Asatidz', nameLabel: 'Nama', groupLabel: 'Halaqah / unit', mentorLabel: 'Pembina',
+    label: 'Asatidz', nameLabel: 'Nama', groupLabel: 'Halaqah / unit', mentorLabel: 'Pembina', institutionLabel: 'Pesantren / lembaga',
     off: ['bantu-rumah'], paraf: false, parafLabel: 'Pembina',
   },
   umum: {
-    label: 'Umum', nameLabel: 'Nama', groupLabel: 'Kelompok', mentorLabel: 'Pembimbing',
+    label: 'Umum', nameLabel: 'Nama', groupLabel: 'Kelompok', mentorLabel: 'Pembimbing', institutionLabel: 'Lembaga / komunitas',
     off: ['bantu-rumah'], paraf: false, parafLabel: 'Pendamping',
   },
 };
@@ -348,6 +348,8 @@ export function shareText(state, summary) {
   const lines = ['*Mutabaah Yaumiyah*'];
   if (state.profile.name) lines.push(`${role.nameLabel}: ${state.profile.name}`);
   if (state.profile.group) lines.push(`${role.groupLabel}: ${state.profile.group}`);
+  if (state.profile.institution) lines.push(`${role.institutionLabel}: ${state.profile.institution}`);
+  if (state.profile.mentor) lines.push(`${role.mentorLabel}: ${state.profile.mentor}`);
   lines.push(`Periode: ${rangeLabel(summary.start, summary.end)} (${summary.dayCount} hari)`);
   lines.push(`Ketercapaian rata-rata: ${summary.average}% · hari terisi ${summary.filledDays}/${summary.dayCount}`);
   if (state.paraf.enabled) lines.push(`Diparaf ${state.paraf.label.toLowerCase()}: ${summary.paraf}/${summary.dayCount} hari`);
@@ -358,6 +360,22 @@ export function shareText(state, summary) {
   }
   lines.push('', 'Dicatat dengan Alsyams Qur’an');
   return lines.join('\n');
+}
+
+// Isian identitas (semuanya tidak wajib) dengan sebutan sesuai peran, untuk kop cetak dan ringkasan.
+export function profileFields(state) {
+  const role = ROLES[state.role ?? 'umum'];
+  return [
+    { key: 'name', label: role.nameLabel, placeholder: 'Nama lengkap' },
+    { key: 'group', label: role.groupLabel, placeholder: state.role === 'santri' ? 'Mis. 7A / Hujroh Al-Fatih' : 'Opsional' },
+    { key: 'institution', label: role.institutionLabel, placeholder: state.role === 'santri' ? 'Mis. Pesantren Peradaban' : 'Opsional' },
+    { key: 'mentor', label: role.mentorLabel, placeholder: 'Opsional' },
+  ];
+}
+
+export function profileLine(state) {
+  const { name, group, institution } = state.profile;
+  return [name, group, institution].map((value) => value.trim()).filter(Boolean).join(' · ');
 }
 
 export function addCustomItem(state, { label, type = 'check', unit = '', target = 1 }) {

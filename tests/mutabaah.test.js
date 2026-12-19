@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ITEMS, MUTABAAH_KEY, activeItems, addCustomItem, applyRole, changedAfterParaf, clearParaf, dayScore, daysBetween,
   defaultState, loadState, mutabaahDataLine, normalizeState, removeCustomItem, saveState, setItemEnabled, setParaf,
-  setTarget, setValue, setWeekNote, shareText, streak, summarize, valueOf, weekStart,
+  setTarget, setValue, setWeekNote, shareText, streak, summarize, valueOf, weekStart, profileFields, profileLine,
 } from '../src/mutabaah.js';
 import { summarizeData } from '../src/backup.js';
 
@@ -172,5 +172,26 @@ describe('mutabaah: penyimpanan', () => {
     expect(mutabaahDataLine(JSON.stringify(s))).toBe('Mutabaah yaumiyah: 1 hari tercatat');
     expect(summarizeData({ [MUTABAAH_KEY]: JSON.stringify(s) })).toContain('Mutabaah yaumiyah: 1 hari tercatat');
     expect(mutabaahDataLine(JSON.stringify(defaultState()))).toBeNull();
+  });
+});
+
+describe('mutabaah: identitas', () => {
+  it('sebutan isian mengikuti peran dan semuanya tidak wajib', () => {
+    expect(profileFields(santri()).map((field) => field.label)).toEqual(['Nama santri', 'Kelas / hujroh', 'Asal pesantren', 'Musyrif/ah']);
+    expect(profileFields(applyRole(defaultState(), 'umum')).map((field) => field.label)).toEqual(['Nama', 'Kelompok', 'Lembaga / komunitas', 'Pembimbing']);
+    expect(profileLine(santri())).toBe('');
+  });
+
+  it('tampil di ringkasan untuk musyrif', () => {
+    const s = {
+      ...santri(),
+      profile: { name: 'Fulan', group: '7A / Hujroh Al-Fatih', institution: 'Pesantren Peradaban', mentor: 'Ustadz Ahmad' },
+    };
+    expect(profileLine(s)).toBe('Fulan · 7A / Hujroh Al-Fatih · Pesantren Peradaban');
+    const text = shareText(s, summarize(s, '2026-12-21', '2026-12-21'));
+    expect(text).toContain('Nama santri: Fulan');
+    expect(text).toContain('Kelas / hujroh: 7A / Hujroh Al-Fatih');
+    expect(text).toContain('Asal pesantren: Pesantren Peradaban');
+    expect(text).toContain('Musyrif/ah: Ustadz Ahmad');
   });
 });

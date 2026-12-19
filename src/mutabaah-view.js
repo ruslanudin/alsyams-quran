@@ -6,7 +6,7 @@ import {
   GROUPS, ROLES, CUSTOM_TYPES, ITEMS, loadState, saveState, applyRole, groupedItems, activeItems, valueOf, setValue,
   setParaf, clearParaf, changedAfterParaf, dayScore, weekStart, daysBetween, streak, summarize, formatDayLong,
   formatDayShort, weekdayShort, rangeLabel, shareText, addCustomItem, removeCustomItem, setItemEnabled, setTarget,
-  setWeekNote, itemById, targetOf, defaultState, normalizeState, MUTABAAH_KEY,
+  setWeekNote, itemById, targetOf, defaultState, normalizeState, profileFields, profileLine, MUTABAAH_KEY,
 } from './mutabaah.js';
 
 const HADITH_AR = 'أَحَبُّ الْأَعْمَالِ إِلَى اللَّهِ أَدْوَمُهَا وَإِنْ قَلَّ';
@@ -27,6 +27,8 @@ const ui = {
   start: '',
   end: '',
   saveTimer: 0,
+  editingProfile: false,
+  profileLater: false,
 };
 
 function readJson(key, fallback) {
@@ -154,6 +156,24 @@ function weekNotesMarkup() {
   </details>`;
 }
 
+// Identitas di atas isian harian: diisi sekali, tampil di kop lembar cetak dan ringkasan WhatsApp.
+function profileFieldsMarkup(prefix = 'mt') {
+  return `<div class="mutabaah-fields">${profileFields(ui.state).map((field) => `<label class="mutabaah-field"><span>${escapeHtml(field.label)}</span><input type="text" maxlength="80" autocomplete="${field.key === 'name' ? 'name' : 'off'}" data-mt-profile="${field.key}" data-focus-key="${prefix}-profile-${field.key}" value="${escapeHtml(ui.state.profile[field.key])}" placeholder="${escapeHtml(field.placeholder)}"></label>`).join('')}</div>`;
+}
+
+function profileCardMarkup() {
+  const line = profileLine(ui.state);
+  if (!line && ui.profileLater && !ui.editingProfile) return '';
+  if (line && !ui.editingProfile) {
+    return `<div class="mutabaah-identity"><span class="mutabaah-identity-icon">${icon('edit')}</span><span><small>Identitas di lembar cetak</small><strong>${escapeHtml(line)}</strong></span><button type="button" class="text-button" data-mt-profile-edit>Ubah</button></div>`;
+  }
+  return `<section class="mutabaah-identity-form" aria-labelledby="mt-identity-title">
+    <div><strong id="mt-identity-title">Identitas</strong><small>Tidak wajib. Hanya tersimpan di HP ini, dan tampil di kop lembar cetak serta ringkasan yang dikirim ke ${escapeHtml(role().mentorLabel.toLowerCase())}.</small></div>
+    ${profileFieldsMarkup('card')}
+    <div class="mutabaah-identity-actions"><button type="button" class="primary-button" data-mt-profile-done>${icon('check')}Simpan</button>${line ? '' : '<button type="button" class="text-button" data-mt-profile-later>Nanti saja</button>'}</div>
+  </section>`;
+}
+
 function dailyMarkup() {
   const now = today();
   const items = activeItems(ui.state);
@@ -167,6 +187,7 @@ function dailyMarkup() {
       <button type="button" class="icon-button" data-mt-day-step="1" data-focus-key="day-next" aria-label="Hari berikutnya" ${isToday ? 'disabled' : ''}>${icon('chevronRight')}</button>
     </div>
     ${weekStripMarkup()}
+    ${profileCardMarkup()}
     <div class="almatsurat-progress mutabaah-progress${score.percent >= 100 ? ' is-complete' : ''}" role="status" aria-live="off">
       <div class="almatsurat-progress-text"><strong>${score.done} dari ${score.total} amalan mencapai target</strong><span>${score.percent}%</span></div>
       <div class="almatsurat-progress-bar"><i style="width:${score.percent}%"></i></div>
@@ -226,6 +247,7 @@ function recapMarkup() {
       <tbody>${summary.perItem.map((item) => `<tr><th scope="row">${escapeHtml(item.label)}</th><td>${item.type === 'check' ? `${item.doneDays} hari` : `${item.sum} ${escapeHtml(item.unit)}`}</td><td><span class="mutabaah-meter" style="--p:${item.percent}"></span>${item.reached}/${summary.dayCount}</td></tr>`).join('')}
       ${ui.state.paraf.enabled ? `<tr><th scope="row">Paraf ${escapeHtml(ui.state.paraf.label.toLowerCase())}</th><td>${summary.paraf} hari</td><td></td></tr>` : ''}</tbody>
     </table></div>
+    ${profileCardMarkup()}
     <div class="data-actions mutabaah-actions">
       <button type="button" class="data-action" data-mt-print>${icon('printer')}<span><strong>Cetak / simpan PDF</strong><small>Lembar mutabaah A4 untuk diserahkan</small></span></button>
       <button type="button" class="data-action" data-mt-share>${icon('share')}<span><strong>Bagikan ringkasan</strong><small>Kirim ke musyrif atau pembimbing</small></span></button>
@@ -236,10 +258,8 @@ function recapMarkup() {
 /* ---------- Atur ---------- */
 
 function settingsMarkup() {
-  const current = role();
-  const { profile, paraf } = ui.state;
+  const { paraf } = ui.state;
   const off = new Set(ui.state.off);
-  const input = (key, label, placeholder) => `<label class="mutabaah-field"><span>${label}</span><input type="text" maxlength="80" data-mt-profile="${key}" value="${escapeHtml(profile[key])}" placeholder="${placeholder}"></label>`;
   const itemRow = (item) => {
     const enabled = !off.has(item.id);
     const target = item.type === 'check' ? '' : `<label class="mutabaah-target"><span class="sr-only">Target ${escapeHtml(item.label)}</span><input type="number" inputmode="numeric" min="1" max="${item.max ?? 999}" value="${targetOf(ui.state, item)}" data-mt-target="${item.id}" ${enabled ? '' : 'disabled'}><small>${escapeHtml(item.unit)}</small></label>`;
@@ -252,12 +272,8 @@ function settingsMarkup() {
     </section>
     <section class="mutabaah-settings" aria-labelledby="mt-id-title">
       <h3 id="mt-id-title">Identitas untuk lembar cetak</h3>
-      <div class="mutabaah-fields">
-        ${input('name', current.nameLabel, 'Nama lengkap')}
-        ${input('group', current.groupLabel, 'Opsional')}
-        ${input('mentor', current.mentorLabel, 'Opsional')}
-        ${input('institution', 'Lembaga', 'Mis. Pesantren Peradaban')}
-      </div>
+      <p class="mutabaah-small">Tidak wajib. Tampil di kop lembar cetak dan ringkasan WhatsApp, hanya tersimpan di HP ini.</p>
+      ${profileFieldsMarkup('atur')}
     </section>
     <section class="mutabaah-settings" aria-labelledby="mt-paraf-title">
       <h3 id="mt-paraf-title">Paraf harian</h3>
@@ -367,7 +383,7 @@ function printSheetMarkup(start, end) {
   return `<div id="mutabaah-print" class="mutabaah-print" aria-hidden="true">
     <header><div><strong>${escapeHtml(state.profile.institution || 'Alsyams Qur’an')}</strong><small>Mutabaah Yaumiyah</small></div><div class="quote"><p lang="ar" dir="rtl">${HADITH_AR}</p><small>${HADITH_ID}</small></div></header>
     <h1>MUTABAAH YAUMIYAH${state.role === 'santri' ? ' SANTRI' : state.role === 'asatidz' ? ' ASATIDZ' : ''}</h1>
-    <p class="ids">${id(current.nameLabel, state.profile.name)}${id(current.groupLabel, state.profile.group)}${id(current.mentorLabel, state.profile.mentor)}${id('Periode', `${formatDayShort(start)} – ${formatDayShort(end)} ${end.slice(0, 4)}`)}</p>
+    <p class="ids">${id(current.nameLabel, state.profile.name)}${id(current.groupLabel, state.profile.group)}${state.profile.institution ? id(current.institutionLabel, state.profile.institution) : ''}${id(current.mentorLabel, state.profile.mentor)}${id('Periode', `${formatDayShort(start)} – ${formatDayShort(end)} ${end.slice(0, 4)}`)}</p>
     <table class="sheet">
       <thead>
         <tr><th rowspan="3">No</th><th rowspan="3" class="k">Kegiatan</th>${months.map((month) => `<th colspan="${month.span}">${month.label}</th>`).join('')}<th rowspan="3">Jumlah</th></tr>
@@ -449,6 +465,14 @@ function bind(root) {
       persist(removeCustomItem(ui.state, data.mtRemove));
       ui.ctx.showToast(`“${item?.label ?? 'Amalan'}” dihapus`, { label: 'Batalkan', run: () => persist(previous) });
     } else if ('mtClear' in data) clearAll();
+    else if ('mtProfileLater' in data) { ui.profileLater = true; ui.editingProfile = false; draw(); }
+    else if ('mtProfileEdit' in data) { ui.editingProfile = true; draw(); ui.root.querySelector('[data-mt-profile="name"]')?.focus(); }
+    else if ('mtProfileDone' in data) {
+      ui.editingProfile = false;
+      clearTimeout(ui.saveTimer);
+      persist(ui.state);
+      if (profileLine(ui.state)) ui.ctx.showToast('Identitas disimpan');
+    }
   });
 
   root.addEventListener('change', (event) => {
@@ -468,6 +492,7 @@ function bind(root) {
   root.addEventListener('input', (event) => {
     const input = event.target;
     const data = input.dataset;
+    if (data.mtProfile && input.closest('.mutabaah-identity-form')) ui.editingProfile = true;
     if (data.mtProfile) persistQuietly({ ...ui.state, profile: { ...ui.state.profile, [data.mtProfile]: input.value.slice(0, 80) } });
     else if (data.mtWeek) persistQuietly(setWeekNote(ui.state, ui.day, data.mtWeek, input.value));
     else if ('mtParafLabel' in data) persistQuietly({ ...ui.state, paraf: { ...ui.state.paraf, label: input.value.trim() || role().parafLabel } });

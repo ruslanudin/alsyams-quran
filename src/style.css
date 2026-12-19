@@ -1552,6 +1552,20 @@ html:has(.reader-page:not(.mushaf-mode)) { scroll-padding-top: 76px; }
 .mutabaah-ring b { width: 29px; height: 29px; display: grid; place-items: center; border-radius: 50%; background: var(--surface); color: var(--ink); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .mutabaah-day.selected .mutabaah-ring b { background: var(--green-soft); }
 .mutabaah-progress { top: 63px; }
+.mutabaah-identity { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.mutabaah-identity > span:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mutabaah-identity small { color: var(--muted); font-size: 11.5px; }
+.mutabaah-identity strong { overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.mutabaah-identity-icon { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--green-soft); color: var(--green); }
+.mutabaah-identity-icon .icon { width: 16px; height: 16px; }
+.mutabaah-identity .text-button, .mutabaah-identity-actions .text-button { padding: 6px 4px; border: 0; background: none; color: var(--green); font-size: 13px; font-weight: 700; cursor: pointer; }
+.mutabaah-identity-form { display: grid; gap: 12px; margin: 0 0 14px; padding: 16px; border: 1px solid var(--green); border-radius: 14px; background: var(--surface); }
+.mutabaah-identity-form strong, .mutabaah-identity-form small { display: block; }
+.mutabaah-identity-form strong { font-size: 15px; }
+.mutabaah-identity-form small { margin-top: 4px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.mutabaah-identity-actions { display: flex; align-items: center; gap: 12px; }
+.mutabaah-identity-actions .primary-button { display: inline-flex; align-items: center; gap: 6px; border: 0; cursor: pointer; font-weight: 700; }
+.mutabaah-identity-actions .primary-button .icon { width: 16px; height: 16px; }
 .mutabaah-progress .text-button { padding: 0; border: 0; background: none; color: var(--green); font-size: 12px; font-weight: 700; cursor: pointer; }
 
 .mutabaah-group { margin: 18px 0 0; }
