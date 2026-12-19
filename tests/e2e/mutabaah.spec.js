@@ -7,6 +7,10 @@ test.describe('Mutabaah Yaumiyah', () => {
     await expect(section.locator('.mutabaah-welcome')).toBeVisible();
     await section.locator('[data-mt-role="santri"]').click();
     await expect(section.locator('.mutabaah-row')).toHaveCount(17);
+    await section.locator('.mutabaah-identity-form [data-mt-profile="name"]').fill('Fulan bin Fulan');
+    await section.locator('.mutabaah-identity-form [data-mt-profile="group"]').fill('7A');
+    await section.locator('[data-mt-profile-done]').click();
+    await expect(section.locator('.mutabaah-identity strong')).toHaveText('Fulan bin Fulan · 7A');
 
     await section.locator('[data-mt-toggle="dzikir-pagi"]').click();
     await expect(section.locator('[data-mt-toggle="dzikir-pagi"]')).toHaveAttribute('aria-pressed', 'true');
