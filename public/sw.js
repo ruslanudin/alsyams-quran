@@ -46,13 +46,21 @@ self.addEventListener('activate', (event) => {
   })());
 });
 
+// Notifikasi boleh membawa alamat tujuan (mis. pengingat mutabaah membuka tab Mutabaah). Tanpa alamat
+// (pengingat shalat), jendela aplikasi yang ada cukup didepankan.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const target = typeof event.notification.data?.url === 'string' && event.notification.data.url.startsWith('/')
+    ? event.notification.data.url : null;
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const appWindow = windows.find((client) => 'focus' in client);
-    if (appWindow) await appWindow.focus();
-    else await self.clients.openWindow('/');
+    if (!appWindow) {
+      await self.clients.openWindow(target ?? '/');
+      return;
+    }
+    await appWindow.focus();
+    if (target && 'navigate' in appWindow) await appWindow.navigate(target).catch(() => {});
   })());
 });
 

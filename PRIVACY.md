@@ -37,7 +37,7 @@ Lokasi perangkat hanya dipakai bila pengguna mengizinkannya, dan jadwal shalat d
 
 ## Notifikasi
 
-Pengingat shalat adalah notifikasi lokal dari perangkat, hanya berjalan saat aplikasi terbuka, dan tidak melewati server mana pun.
+Pengingat shalat dan notifikasi mutabaah jam 20.00 adalah notifikasi lokal dari perangkat, hanya berjalan saat aplikasi terbuka, dan tidak melewati server mana pun.
 
 ## Menghapus data
 

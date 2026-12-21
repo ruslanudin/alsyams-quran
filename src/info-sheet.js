@@ -105,7 +105,7 @@ function privacyMarkup() {
     <h3>Lokasi</h3>
     <p>Lokasi perangkat hanya dipakai bila Anda mengizinkannya, dan jadwal shalat dihitung di perangkat. Koordinat baru dikirim ke luar, yaitu ke OpenStreetMap Nominatim, saat Anda menekan “Cari nama daerah”. “Hapus lokasi” menghapus koordinat dan menghentikan deteksi otomatis.</p>
     <h3>Notifikasi</h3>
-    <p>Pengingat shalat adalah notifikasi lokal dari perangkat, hanya berjalan saat aplikasi terbuka, dan tidak melewati server mana pun.</p>
+    <p>Pengingat shalat dan notifikasi mutabaah jam 20.00 adalah notifikasi lokal dari perangkat, hanya berjalan saat aplikasi terbuka, dan tidak melewati server mana pun.</p>
     <h3>Menghapus data</h3>
     <p>Pengaturan → Data &amp; privasi → “Hapus semua data” menghapus semua data di atas dari perangkat ini, termasuk audio yang diunduh. Menghapus data situs di pengaturan browser juga menghapusnya.</p>
     <h3>Pertanyaan</h3>

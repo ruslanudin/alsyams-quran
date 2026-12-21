@@ -1677,6 +1677,9 @@ html:has(.reader-page:not(.mushaf-mode)) { scroll-padding-top: 76px; }
 .mutabaah-toggle { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.45; cursor: pointer; }
 .mutabaah-toggle input { flex: none; width: 18px; height: 18px; margin-top: 1px; accent-color: var(--green); }
 .mutabaah-toggle small { display: block; color: var(--muted); font-size: 12px; }
+.mutabaah-toggle + .mutabaah-toggle { margin-top: 12px; }
+.mutabaah-notify-status { margin: 6px 0 0 28px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.mutabaah-notify-status:empty { display: none; }
 .mutabaah-settings > .mutabaah-field { margin-top: 12px; max-width: 320px; }
 .mutabaah-setting-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .mutabaah-setting-item { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; border-top: 1px solid var(--line); }

@@ -29,7 +29,10 @@ import {
 import {
   dailyIndex, asmaMatcher, localDayString,
 } from './daily.js';
-import { loadState as loadMutabaah, dayScore as mutabaahDayScore, needsReminder as mutabaahNeedsReminder } from './mutabaah.js';
+import {
+  loadState as loadMutabaah, dayScore as mutabaahDayScore, needsReminder as mutabaahNeedsReminder,
+  MUTABAAH_NOTIFY_KEY, MUTABAAH_NOTIFIED_KEY, nextNotifyTime as nextMutabaahNotifyTime, shouldNotify as shouldNotifyMutabaah,
+} from './mutabaah.js';
 
 const API_ID = 'https://equran.id/api/v2';
 const API_EN = 'https://api.alquran.cloud/v1';
@@ -72,7 +75,7 @@ function withKidsAudio(audio, surahNumber, ayahNumber) {
   return { ...(audio ?? {}), [KIDS_RECITER_ID]: kidsAudioUrl(surahNumber, ayahNumber) };
 }
 
-const APP_VERSION = '1.4.1';
+const APP_VERSION = '1.5.0';
 const app = document.querySelector('#app');
 const ALMATSURAT_DISPLAY_FIELDS = ['arabic', 'latin', 'meaning', 'english'];
 const ALMATSURAT_DISPLAY_LABELS = { arabic: 'Arab', latin: 'Latin', meaning: 'Indonesia', english: 'Inggris' };
@@ -1118,8 +1121,58 @@ function syncMutabaahBadge() {
 
 function refreshMutabaahReminder() {
   syncMutabaahBadge();
+  scheduleMutabaahNotification();
   const card = document.querySelector('.mutabaah-home');
   if (card) card.outerHTML = mutabaahHomeMarkup();
+}
+
+// Notifikasi jam 20.00 bila mutabaah hari ini belum diisi. Seperti pengingat shalat: hanya berjalan selama
+// aplikasi terbuka atau masih hidup di latar (tanpa server dan tanpa push). Timer di HP bisa tertunda saat
+// layar mati, jadi pemeriksaan diulang setiap aplikasi kembali dilihat; notifikasi paling banyak sekali sehari.
+let mutabaahNotifyTimer = null;
+
+function mutabaahNotifyReady() {
+  return readJson(MUTABAAH_NOTIFY_KEY, false) === true && 'Notification' in window && Notification.permission === 'granted';
+}
+
+async function showMutabaahNotification() {
+  const title = 'Mutabaah hari ini belum diisi';
+  const url = '/?kategori=mutabaah';
+  const options = {
+    body: 'Catat amalan hari ini sebelum tidur, walaupun sedikit.',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: `mutabaah-${localDayString(new Date())}`,
+    data: { url },
+  };
+  if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+    const registration = await navigator.serviceWorker.ready;
+    await registration.showNotification(title, options);
+    return;
+  }
+  const notification = new Notification(title, options);
+  notification.onclick = () => { window.focus(); location.href = url; };
+}
+
+function checkMutabaahNotification() {
+  const now = new Date();
+  let last = '';
+  try { last = localStorage.getItem(MUTABAAH_NOTIFIED_KEY) ?? ''; } catch { /* anggap belum */ }
+  let due = false;
+  try { due = shouldNotifyMutabaah(loadMutabaah(), now, last); } catch { /* anggap tidak perlu */ }
+  if (!due) return;
+  // Dicatat lebih dulu agar dua tab yang terbuka tidak sama-sama memberi notifikasi.
+  try { localStorage.setItem(MUTABAAH_NOTIFIED_KEY, localDayString(now)); } catch { return; }
+  showMutabaahNotification().catch(() => {});
+}
+
+function scheduleMutabaahNotification() {
+  clearTimeout(mutabaahNotifyTimer);
+  mutabaahNotifyTimer = null;
+  if (!mutabaahNotifyReady()) return;
+  checkMutabaahNotification();
+  const delay = Math.max(1000, nextMutabaahNotifyTime(new Date()).getTime() - Date.now());
+  mutabaahNotifyTimer = setTimeout(scheduleMutabaahNotification, delay);
 }
 
 async function loadSurahList() {
@@ -4390,6 +4443,7 @@ function startApp() {
 }
 startApp();
 syncMutabaahBadge();
+scheduleMutabaahNotification();
 scheduleInstallBanner();
 // Hari berganti atau isian diubah di jendela lain: perbarui pengingat saat aplikasi dibuka lagi.
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshMutabaahReminder(); });

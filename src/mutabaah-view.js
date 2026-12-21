@@ -7,6 +7,7 @@ import {
   setParaf, clearParaf, changedAfterParaf, dayScore, weekStart, daysBetween, streak, summarize, formatDayLong,
   formatDayShort, weekdayShort, rangeLabel, shareText, addCustomItem, removeCustomItem, setItemEnabled, setTarget,
   setWeekNote, itemById, targetOf, defaultState, normalizeState, profileFields, profileLine, MUTABAAH_KEY,
+  MUTABAAH_NOTIFY_KEY, NOTIFY_HOUR,
 } from './mutabaah.js';
 
 const HADITH_AR = 'أَحَبُّ الْأَعْمَالِ إِلَى اللَّهِ أَدْوَمُهَا وَإِنْ قَلَّ';
@@ -259,6 +260,63 @@ function recapMarkup() {
 
 /* ---------- Atur ---------- */
 
+// Notifikasi jam 20.00: pilihan per perangkat (izin notifikasi juga per perangkat), tidak ikut cadangan.
+function notifyOn() {
+  try { return JSON.parse(localStorage.getItem(MUTABAAH_NOTIFY_KEY)) === true; } catch { return false; }
+}
+
+function notifyStatusText() {
+  if (!('Notification' in window)) return 'Browser ini tidak mendukung notifikasi.';
+  if (notifyOn() && Notification.permission !== 'granted') return 'Izin notifikasi belum aktif. Aktifkan izin di pengaturan browser.';
+  return '';
+}
+
+function notifyToggleMarkup() {
+  const supported = 'Notification' in window;
+  return `<label class="mutabaah-toggle"><input type="checkbox" data-mt-notify ${notifyOn() && supported ? 'checked' : ''} ${supported ? '' : 'disabled'}><span>Notifikasi jam ${NOTIFY_HOUR}.00 bila belum diisi <small>Hanya muncul bila aplikasi masih terbuka atau berjalan di latar. Bila aplikasi ditutup, notifikasi muncul saat aplikasi dibuka lagi sesudah jam ${NOTIFY_HOUR}.00.</small></span></label>
+      <p class="mutabaah-notify-status" role="status" aria-live="polite" data-mt-notify-status>${escapeHtml(notifyStatusText())}</p>`;
+}
+
+function saveNotify(on) {
+  try {
+    localStorage.setItem(MUTABAAH_NOTIFY_KEY, JSON.stringify(on));
+  } catch {
+    ui.ctx.showToast('Pilihan notifikasi tidak dapat disimpan di perangkat ini');
+    return false;
+  }
+  ui.ctx.onChange?.();
+  return true;
+}
+
+function toggleNotify(input) {
+  const status = ui.root.querySelector('[data-mt-notify-status]');
+  const fail = (message) => {
+    input.checked = false;
+    if (status) status.textContent = message;
+  };
+  if (!input.checked) {
+    if (!saveNotify(false)) input.checked = true;
+    else if (status) status.textContent = '';
+    return;
+  }
+  if (!('Notification' in window)) {
+    fail('Browser ini tidak mendukung notifikasi.');
+    return;
+  }
+  const request = Notification.permission === 'default' ? Notification.requestPermission() : Promise.resolve(Notification.permission);
+  request.then((permission) => {
+    if (permission !== 'granted') {
+      fail(permission === 'denied'
+        ? 'Izin notifikasi ditolak. Ubah izin di pengaturan browser, lalu coba lagi.'
+        : 'Izin notifikasi belum diberikan.');
+      return;
+    }
+    if (!saveNotify(true)) { input.checked = false; return; }
+    if (status) status.textContent = '';
+    ui.ctx.showToast(`Notifikasi jam ${NOTIFY_HOUR}.00 aktif`);
+  }).catch((error) => fail(`Permintaan izin notifikasi gagal: ${error.message}`));
+}
+
 function settingsMarkup() {
   const { paraf } = ui.state;
   const off = new Set(ui.state.off);
@@ -284,7 +342,8 @@ function settingsMarkup() {
     </section>
     <section class="mutabaah-settings" aria-labelledby="mt-remind-title">
       <h3 id="mt-remind-title">Pengingat</h3>
-      <label class="mutabaah-toggle"><input type="checkbox" data-mt-remind ${ui.state.remind ? 'checked' : ''}><span>Ingatkan bila hari ini belum diisi <small>Kartu pengingat di beranda, dan tanda di ikon aplikasi bila aplikasi sudah dipasang di layar utama. Muncul saat aplikasi dibuka, tanpa notifikasi.</small></span></label>
+      <label class="mutabaah-toggle"><input type="checkbox" data-mt-remind ${ui.state.remind ? 'checked' : ''}><span>Ingatkan bila hari ini belum diisi <small>Kartu pengingat di beranda, dan tanda di ikon aplikasi bila aplikasi sudah dipasang di layar utama.</small></span></label>
+      ${ui.state.remind ? notifyToggleMarkup() : ''}
     </section>
     <section class="mutabaah-settings" aria-labelledby="mt-items-title">
       <h3 id="mt-items-title">Amalan yang dicatat</h3>
@@ -489,6 +548,7 @@ function bind(root) {
     else if (data.mtTarget) persist(setTarget(ui.state, data.mtTarget, input.value));
     else if ('mtParafEnable' in data) persist({ ...ui.state, paraf: { ...ui.state.paraf, enabled: input.checked } });
     else if ('mtRemind' in data) persist({ ...ui.state, remind: input.checked });
+    else if ('mtNotify' in data) toggleNotify(input);
     else if ('mtStart' in data) { ui.start = input.value; draw(); }
     else if ('mtEnd' in data) { ui.end = input.value; draw(); }
     else if (input.name === 'type' && input.closest('[data-mt-add]')) {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ITEMS, MUTABAAH_KEY, activeItems, addCustomItem, applyRole, changedAfterParaf, clearParaf, dayScore, daysBetween,
   defaultState, loadState, mutabaahDataLine, normalizeState, removeCustomItem, saveState, setItemEnabled, setParaf,
-  setTarget, setValue, setWeekNote, shareText, streak, summarize, valueOf, weekStart, profileFields, profileLine, needsReminder,
+  setTarget, setValue, setWeekNote, shareText, streak, summarize, valueOf, weekStart, profileFields, profileLine, needsReminder, nextNotifyTime, shouldNotify,
 } from '../src/mutabaah.js';
 import { summarizeData } from '../src/backup.js';
 
@@ -210,5 +210,22 @@ describe('mutabaah: pengingat', () => {
   it('pengingat menyala bila belum pernah diatur, dan pilihan mati tersimpan', () => {
     expect(normalizeState({ role: 'umum' }).remind).toBe(true);
     expect(normalizeState({ role: 'umum', remind: false }).remind).toBe(false);
+  });
+
+  it('notifikasi berikutnya jam 20.00 hari ini, atau besok bila sudah lewat', () => {
+    expect(nextNotifyTime(new Date(2026, 11, 21, 7, 30))).toEqual(new Date(2026, 11, 21, 20, 0));
+    expect(nextNotifyTime(new Date(2026, 11, 21, 20, 0))).toEqual(new Date(2026, 11, 22, 20, 0));
+    expect(nextNotifyTime(new Date(2026, 11, 31, 22, 15))).toEqual(new Date(2027, 0, 1, 20, 0));
+  });
+
+  it('notifikasi sekali sehari mulai jam 20.00 bila hari ini belum diisi', () => {
+    const s = santri();
+    expect(shouldNotify(s, new Date(2026, 11, 21, 19, 59), '')).toBe(false);
+    expect(shouldNotify(s, new Date(2026, 11, 21, 20, 0), '')).toBe(true);
+    expect(shouldNotify(s, new Date(2026, 11, 21, 23, 30), '2026-12-20')).toBe(true);
+    expect(shouldNotify(s, new Date(2026, 11, 21, 21, 0), '2026-12-21')).toBe(false);
+    expect(shouldNotify(setValue(s, '2026-12-21', 'olahraga', 1), new Date(2026, 11, 21, 20, 0), '')).toBe(false);
+    expect(shouldNotify({ ...s, remind: false }, new Date(2026, 11, 21, 20, 0), '')).toBe(false);
+    expect(shouldNotify(defaultState(), new Date(2026, 11, 21, 20, 0), '')).toBe(false);
   });
 });
