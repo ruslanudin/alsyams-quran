@@ -83,7 +83,9 @@ test.describe('Mutabaah Yaumiyah', () => {
       window.Notification = FakeNotification;
       if (!localStorage.getItem('nurquran-mutabaah')) localStorage.setItem('nurquran-mutabaah', JSON.stringify({ role: 'umum' }));
     });
-    await page.clock.install({ time: new Date(2026, 11, 21, 19, 59, 0) });
+    // Jam ditulis dengan zona WIB, sama dengan timezoneId browser di playwright.config.js. new Date(2026, 11, 21, 19, 59)
+    // memakai zona komputer penjalan tes: di CI (UTC) browser akan melihatnya sebagai 02.59 WIB.
+    await page.clock.install({ time: new Date('2026-12-21T19:59:00+07:00') });
     await openApp(page, '/?kategori=mutabaah');
     const section = page.locator('#mutabaah-catalog');
     await section.locator('[data-mt-view="atur"]').click();
