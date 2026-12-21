@@ -36,6 +36,8 @@ test.describe('Pengaturan', () => {
     await openApp(page);
     await page.locator('#settings-button').click();
     await expect(page.locator('#settings-dialog')).toBeVisible();
+    // Tentang aplikasi memuat tautan kutipan ke DOI Zenodo (semua versi).
+    await expect(page.locator('#settings-dialog .about-cite')).toHaveAttribute('href', 'https://doi.org/10.5281/zenodo.25506679');
     await page.keyboard.press('Escape');
     await expect(page.locator('#settings-dialog')).toBeHidden();
   });

@@ -881,6 +881,7 @@ span.mushaf-end { cursor: default; }
 @media (max-width: 520px) { .about-contacts { grid-template-columns: 1fr; } }
 .about-links { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
 @media (max-width: 520px) { .about-links { grid-template-columns: 1fr; } }
+.about-cite { grid-column: 1 / -1; text-decoration: none; }
 .inline-link { display: inline; min-height: 24px; padding: 0; color: var(--green); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 
 /* ---------- Sumber & data, kebijakan privasi ---------- */

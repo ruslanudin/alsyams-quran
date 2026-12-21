@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "Bila memakai atau merujuk aplikasi ini, mohon kutip dengan data berikut."
+type: software
+title: "Alsyams Qur'an: Al-Qur'an Digital Pesantren Peradaban"
+abstract: >-
+  Aplikasi web (PWA) untuk membaca, mendengarkan, menghafal, dan mengamalkan
+  Al-Qur'an setiap hari: teks Arab, terjemahan, tafsir, tajwid berwarna, audio,
+  mode hafalan, jadwal shalat, dzikir Al-Ma'tsurat, Asmaul Husna, Arba'in
+  Nawawi, dan Mutabaah Yaumiyah. Bisa dipasang di HP dan dibuka offline, tanpa
+  akun dan tanpa pelacak.
+authors:
+  - given-names: Muhamad
+    family-names: Ruslanudin
+    affiliation: Pesantren Peradaban
+version: 1.5.1
+date-released: 2026-12-22
+doi: 10.5281/zenodo.25506679
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25506679
+    description: DOI Zenodo untuk semua versi (selalu mengarah ke versi terbaru)
+url: "https://alquran.pesantrenperadaban.my.id"
+repository-code: "https://github.com/ruslanudin/alsyams-quran"
+keywords:
+  - Al-Qur'an
+  - PWA
+  - pesantren
+  - mutabaah yaumiyah
+  - tajwid
