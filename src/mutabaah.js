@@ -430,6 +430,27 @@ export function needsReminder(state, today) {
   return Boolean(state.role && state.remind && !dayScore(state, today).filled);
 }
 
+// Notifikasi pengingat (pilihan per perangkat, butuh izin notifikasi). Seperti pengingat shalat, hanya
+// berjalan selama aplikasi terbuka atau masih hidup di latar; tanpa server dan tanpa push.
+export const MUTABAAH_NOTIFY_KEY = 'nurquran-mutabaah-notify';
+export const MUTABAAH_NOTIFIED_KEY = 'nurquran-mutabaah-notified';
+export const NOTIFY_HOUR = 20;
+
+// Jam 20.00 berikutnya: hari ini bila belum lewat, selain itu besok.
+export function nextNotifyTime(now) {
+  const at = new Date(now);
+  at.setHours(NOTIFY_HOUR, 0, 0, 0);
+  if (at <= now) at.setDate(at.getDate() + 1);
+  return at;
+}
+
+// Sudah jam 20.00 atau lebih, hari ini belum diisi, dan hari ini belum pernah diberi notifikasi.
+// Aplikasi yang baru dibuka (atau bangun dari latar) sesudah jam 20.00 pun langsung memberi notifikasi.
+export function shouldNotify(state, now, lastNotifiedDay) {
+  const day = localDayString(now);
+  return now.getHours() >= NOTIFY_HOUR && lastNotifiedDay !== day && needsReminder(state, day);
+}
+
 // Ringkasan singkat untuk daftar data di Pengaturan → Data & privasi.
 export function mutabaahDataLine(raw) {
   let parsed = null;

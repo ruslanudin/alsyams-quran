@@ -16,6 +16,8 @@ function fillSampleData() {
   localStorage.setItem('nurquran-tafsir-kind', 'wajiz');
   localStorage.setItem('nurquran-audio-offline', JSON.stringify({ '05': ['1:1'] }));
   localStorage.setItem('nurquran-prayer-reminders', 'true');
+  localStorage.setItem('nurquran-mutabaah-notify', 'true');
+  localStorage.setItem('nurquran-mutabaah-notified', '2026-12-12');
   localStorage.setItem('aplikasi-lain', 'jangan disentuh');
   saveItem({ surah: 2, ayah: 255, collections: [DEFAULT_COLLECTION], note: 'Ayat Kursi' });
   markAyahsRead(Array.from({ length: 7 }, (_, i) => [1, i + 1]));
@@ -38,6 +40,8 @@ describe('collectBackup', () => {
     }
     expect(keys).not.toContain('nurquran-audio-offline');
     expect(keys).not.toContain('nurquran-prayer-reminders');
+    expect(keys).not.toContain('nurquran-mutabaah-notify');
+    expect(keys).not.toContain('nurquran-mutabaah-notified');
     expect(keys).not.toContain('aplikasi-lain');
   });
 

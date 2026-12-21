@@ -70,6 +70,44 @@ test.describe('Mutabaah Yaumiyah', () => {
     await openApp(page);
     await expect(page.locator('.mutabaah-home')).not.toHaveClass(/is-reminder/);
   });
+
+  test('notifikasi jam 20.00 bila hari ini belum diisi, sekali sehari', async ({ page }) => {
+    // Notifikasi diganti tiruan yang mencatat panggilan: notifikasi sungguhan tidak bisa diperiksa dari tes.
+    await page.addInitScript(() => {
+      window.__notes = [];
+      class FakeNotification {
+        static permission = 'default';
+        static async requestPermission() { FakeNotification.permission = 'granted'; return 'granted'; }
+        constructor(title, options) { window.__notes.push({ title, ...options }); }
+      }
+      window.Notification = FakeNotification;
+      if (!localStorage.getItem('nurquran-mutabaah')) localStorage.setItem('nurquran-mutabaah', JSON.stringify({ role: 'umum' }));
+    });
+    await page.clock.install({ time: new Date(2026, 11, 21, 19, 59, 0) });
+    await openApp(page, '/?kategori=mutabaah');
+    const section = page.locator('#mutabaah-catalog');
+    await section.locator('[data-mt-view="atur"]').click();
+    await section.locator('[data-mt-notify]').check();
+    await expect(page.getByText('Notifikasi jam 20.00 aktif')).toBeVisible();
+    expect(await page.evaluate(() => window.__notes.length)).toBe(0);
+
+    await page.clock.fastForward('01:05');
+    await expect.poll(() => page.evaluate(() => window.__notes.length)).toBe(1);
+    const note = await page.evaluate(() => window.__notes[0]);
+    expect(note.title).toBe('Mutabaah hari ini belum diisi');
+    expect(note.tag).toBe('mutabaah-2026-12-21');
+    expect(note.data.url).toBe('/?kategori=mutabaah');
+
+    // Kembali dilihat pada malam yang sama: tidak diberi notifikasi lagi.
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.clock.fastForward('30:00');
+    expect(await page.evaluate(() => window.__notes.length)).toBe(1);
+
+    // Pilihan per perangkat: tidak ikut cadangan, tetapi tetap menyala setelah dimuat ulang.
+    await page.reload();
+    await section.locator('[data-mt-view="atur"]').click();
+    await expect(section.locator('[data-mt-notify]')).toBeChecked();
+  });
 });
 
 test.describe('Navigasi bawah', () => {

@@ -60,6 +60,8 @@ Catat dulu identitas perangkat:
 | E2 | Tekan "Cari nama daerah" | Nama desa/kecamatan tampil | | | |
 | E3 | Aktifkan pengingat dan izinkan notifikasi | Notifikasi muncul saat waktu shalat, selama aplikasi terbuka | | | |
 | E4 | Hapus lokasi | Jadwal hilang; deteksi otomatis berhenti | | | |
+| E5 | Mutabaah → Atur → nyalakan "Notifikasi jam 20.00", izinkan notifikasi; jangan isi mutabaah hari ini dan biarkan aplikasi tetap terbuka/di latar sampai 20.00 | Notifikasi "Mutabaah hari ini belum diisi" muncul sekali; menekannya membuka tab Mutabaah | | | |
+| E6 | Tutup aplikasi sebelum 20.00, buka lagi sesudah 20.00 (mutabaah belum diisi) | Notifikasi muncul sekali saat dibuka; tidak muncul lagi hari itu | | | |
 
 ## F. Data dan privasi
 
