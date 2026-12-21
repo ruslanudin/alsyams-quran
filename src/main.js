@@ -75,7 +75,9 @@ function withKidsAudio(audio, surahNumber, ayahNumber) {
   return { ...(audio ?? {}), [KIDS_RECITER_ID]: kidsAudioUrl(surahNumber, ayahNumber) };
 }
 
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.5.1';
+// DOI Zenodo untuk semua versi (concept DOI): selalu mengarah ke versi arsip terbaru.
+const APP_DOI = '10.5281/zenodo.25506679';
 const app = document.querySelector('#app');
 const ALMATSURAT_DISPLAY_FIELDS = ['arabic', 'latin', 'meaning', 'english'];
 const ALMATSURAT_DISPLAY_LABELS = { arabic: 'Arab', latin: 'Latin', meaning: 'Indonesia', english: 'Inggris' };
@@ -602,6 +604,7 @@ function shell(content, { player = false, nav = false } = {}) {
         <div class="about-links">
           <button type="button" class="data-action" data-info-open="sources">${icon('book')}<span><strong>Sumber &amp; data</strong><small>Lisensi, versi data, dan status offline</small></span></button>
           <button type="button" class="data-action" data-info-open="privacy">${icon('lock')}<span><strong>Kebijakan privasi</strong><small>Apa yang disimpan dan dikirim</small></span></button>
+          <a class="data-action about-cite" href="https://doi.org/${APP_DOI}" target="_blank" rel="noopener">${icon('note')}<span><strong>Kutip aplikasi ini</strong><small>DOI ${APP_DOI} · arsip di Zenodo</small></span></a>
         </div>
       </section>
     </dialog>

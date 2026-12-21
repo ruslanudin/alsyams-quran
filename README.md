@@ -1,10 +1,13 @@
 # Alsyams Qur'an
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25506679.svg)](https://doi.org/10.5281/zenodo.25506679)
+
 **Al-Qur'an digital Pesantren Peradaban** — aplikasi web (PWA) untuk membaca, mendengarkan, menghafal, dan mengamalkan Al-Qur'an setiap hari. Bisa dipasang di layar utama HP dan dibuka offline.
 
 - **Situs:** [alquran.pesantrenperadaban.my.id](https://alquran.pesantrenperadaban.my.id) (cadangan: [alsyams-quran.vercel.app](https://alsyams-quran.vercel.app))
 - **Pengembang:** Muhamad Ruslanudin · © 2026 alsyamsDev Production
 - **Untuk:** santri, asatidz, dan masyarakat umum
+- **Arsip & kutipan:** [doi.org/10.5281/zenodo.25506679](https://doi.org/10.5281/zenodo.25506679) (Zenodo, DOI untuk semua versi; tiap rilis GitHub otomatis diarsipkan sebagai versi baru). Format kutipan ada di [CITATION.cff](CITATION.cff) dan tombol "Cite this repository" di GitHub.
 
 Isinya: 114 surah dengan teks Arab (Mushaf Standar Indonesia dan Mushaf Madinah), transliterasi, terjemahan Indonesia dan Inggris (Pickthall), tafsir Kemenag, warna tajwid dasar, audio banyak qari, mode hafalan, jadwal shalat, Al-Ma’tsurat, Asmaul Husna, Arba’in Nawawi, dan Mutabaah Yaumiyah. Tanpa akun, tanpa iklan, tanpa pelacak: semua catatan pengguna hanya tersimpan di perangkatnya sendiri.
 
